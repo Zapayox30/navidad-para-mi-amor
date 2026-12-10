@@ -400,6 +400,73 @@
 
     .memory p { margin: 0; color: var(--cream-muted); font-size: .78rem; line-height: 1.5; }
 
+    .date-game {
+      width: min(100%, 25rem);
+      margin: 3.25rem auto 0;
+      text-align: center;
+    }
+
+    .date-game h2 {
+      margin: .55rem 0 .45rem;
+      color: var(--cream);
+      font-family: var(--serif);
+      font-size: 2rem;
+      font-weight: 400;
+      letter-spacing: -.035em;
+    }
+
+    .date-game-copy {
+      max-width: 20rem;
+      margin: 0 auto 1.25rem;
+      color: var(--cream-muted);
+      font-size: .83rem;
+      line-height: 1.65;
+    }
+
+    .date-wheel {
+      display: grid;
+      width: 7rem;
+      aspect-ratio: 1;
+      place-items: center;
+      margin: 0 auto 1rem;
+      border: 1px solid #e6c58e88;
+      border-radius: 50%;
+      background:
+        radial-gradient(circle, #10251f 0 29%, transparent 30%),
+        conic-gradient(from 25deg, #bd706c 0 25%, #e6c58e 25% 50%, #315846 50% 75%, #e9d8b7 75% 100%);
+      box-shadow: 0 0 2rem #e6c58e20, inset 0 0 0 .35rem #10251f;
+      color: var(--cream);
+      font-size: 1.6rem;
+    }
+
+    .date-wheel.is-spinning { animation: spin-wheel 1.65s cubic-bezier(.15,.72,.16,1) both; }
+
+    .spin-button {
+      min-height: 3rem;
+      padding: .8rem 1.15rem;
+      border: 1px solid var(--gold);
+      border-radius: 999px;
+      background: var(--gold);
+      color: #172a21;
+      cursor: pointer;
+      font-size: .82rem;
+      font-weight: 700;
+      transition: transform .2s ease, background .2s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .spin-button:active { transform: scale(.97); }
+    .spin-button:disabled { cursor: wait; opacity: .75; }
+
+    .date-result {
+      min-height: 3.5rem;
+      margin: 1rem auto 0;
+      color: var(--gold);
+      font-family: var(--serif);
+      font-size: 1.12rem;
+      line-height: 1.55;
+    }
+
     .last-wish {
       width: min(100%, 25rem);
       margin: 3.5rem auto 0;
@@ -532,6 +599,10 @@
       45% { transform: translateY(-.45rem); }
     }
 
+    @keyframes spin-wheel {
+      to { transform: rotate(1080deg); }
+    }
+
     @keyframes float-heart {
       to { opacity: 0; transform: translateY(-65vh) rotate(24deg) scale(1.5); }
     }
@@ -619,6 +690,15 @@
         </div>
       </section>
 
+      <section class="date-game" aria-labelledby="date-game-title">
+        <div class="section-label">Un mini juego para dos</div>
+        <h2 id="date-game-title">¿Qué cita nos tocará?</h2>
+        <p class="date-game-copy">Gira la ruleta y descubre uno de nuestros próximos planes juntos.</p>
+        <div class="date-wheel" id="date-wheel" aria-hidden="true">✦</div>
+        <button class="spin-button" id="spin-date" type="button">Girar la ruleta</button>
+        <p class="date-result" id="date-result" aria-live="polite">Hay una sorpresa esperándote…</p>
+      </section>
+
       <div class="last-wish">
         <div class="sparkle" aria-hidden="true">✦</div>
         <p>Mi deseo de Navidad es que nunca nos falten razones para elegirnos.</p>
@@ -646,8 +726,17 @@
     const giftHint = document.querySelector("#gift-hint");
     const dateButton = document.querySelector("#open-date");
     const dateTicket = document.querySelector("#date-ticket");
+    const spinButton = document.querySelector("#spin-date");
+    const dateWheel = document.querySelector("#date-wheel");
+    const dateResult = document.querySelector("#date-result");
     const snowfall = document.querySelector("#snowfall");
     const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const datePlans = [
+      "Un paseo para ver las luces navideñas y tomar algo calentito.",
+      "Noche de peli, manta y tus snacks favoritos.",
+      "Preparar algo rico juntos (y probarlo todo).",
+      "Una cita sorpresa planeada por mí, solo para nosotros."
+    ];
 
     if (!prefersReducedMotion) {
       for (let i = 0; i < 24; i += 1) {
@@ -686,6 +775,25 @@
           }
         }
       }
+    });
+
+    spinButton.addEventListener("click", () => {
+      const plan = datePlans[Math.floor(Math.random() * datePlans.length)];
+      spinButton.disabled = true;
+      spinButton.textContent = "Eligiendo nuestro plan…";
+      dateWheel.classList.remove("is-spinning");
+      void dateWheel.offsetWidth;
+      dateWheel.classList.add("is-spinning");
+
+      const revealPlan = () => {
+        dateWheel.classList.remove("is-spinning");
+        dateResult.textContent = plan;
+        spinButton.disabled = false;
+        spinButton.textContent = "Girar de nuevo";
+      };
+
+      if (prefersReducedMotion) revealPlan();
+      else window.setTimeout(revealPlan, 1650);
     });
 
     dateButton.addEventListener("click", () => {
