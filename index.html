@@ -416,6 +416,77 @@
       line-height: 1.55;
     }
 
+    .date-gift {
+      width: min(100%, 25rem);
+      margin: 2rem auto 0;
+      text-align: center;
+    }
+
+    .date-button {
+      min-height: 3rem;
+      padding: .8rem 1.15rem;
+      border: 1px solid #e6c58e80;
+      border-radius: 999px;
+      background: #e6c58e12;
+      color: var(--gold);
+      cursor: pointer;
+      font-size: .79rem;
+      font-weight: 600;
+      transition: background .2s ease, transform .2s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .date-button:hover { background: #e6c58e20; }
+    .date-button:active { transform: scale(.97); }
+
+    .date-ticket-wrap {
+      max-height: 0;
+      overflow: hidden;
+      opacity: 0;
+      transform: translateY(.75rem);
+      transition: max-height .65s ease, opacity .4s ease, transform .5s ease, margin .5s ease;
+    }
+
+    .date-ticket-wrap.is-open {
+      max-height: 16rem;
+      margin-top: 1rem;
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .date-ticket {
+      padding: 1.25rem 1.1rem;
+      border: 1px dashed #e6c58e99;
+      border-left: 4px solid var(--gold);
+      border-radius: .75rem;
+      background: linear-gradient(125deg, #e6c58e17, #ffffff08);
+      text-align: left;
+    }
+
+    .ticket-label {
+      color: var(--gold);
+      font-size: .61rem;
+      font-weight: 700;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+
+    .date-ticket h3 {
+      margin: .5rem 0;
+      color: var(--cream);
+      font-family: var(--serif);
+      font-size: 1.75rem;
+      font-weight: 400;
+      letter-spacing: -.03em;
+    }
+
+    .date-ticket p {
+      margin: 0;
+      color: var(--cream-muted);
+      font-size: .82rem;
+      line-height: 1.6;
+    }
+
     footer {
       padding: 1.5rem 1rem calc(1.5rem + var(--safe-bottom));
       background: var(--forest);
@@ -528,21 +599,21 @@
             <div class="memory-icon" aria-hidden="true">✧</div>
             <div>
               <h3>Nuestra aventura</h3>
-              <p>Aquí va ese paseo o lugar que nunca vamos a olvidar.</p>
+              <p>Contigo, hasta perder el rumbo se convierte en una buena historia.</p>
             </div>
           </article>
           <article class="memory">
             <div class="memory-icon" aria-hidden="true">♡</div>
             <div>
               <h3>Tu risa bonita</h3>
-              <p>Una anécdota nuestra que todavía me hace sonreír.</p>
+              <p>Mi sonido favorito, y una de las razones por las que te quiero tanto.</p>
             </div>
           </article>
           <article class="memory">
             <div class="memory-icon" aria-hidden="true">❄</div>
             <div>
               <h3>Lo que viene</h3>
-              <p>Todos los recuerdos lindos que aún nos faltan vivir.</p>
+              <p>Me emociona pensar en todos los momentos que todavía nos esperan.</p>
             </div>
           </article>
         </div>
@@ -552,6 +623,19 @@
         <div class="sparkle" aria-hidden="true">✦</div>
         <p>Mi deseo de Navidad es que nunca nos falten razones para elegirnos.</p>
       </div>
+
+      <section class="date-gift" aria-label="Un regalo más">
+        <button class="date-button" id="open-date" type="button" aria-controls="date-ticket" aria-expanded="false">
+          Y todavía hay otro regalito ✨
+        </button>
+        <div class="date-ticket-wrap" id="date-ticket" aria-hidden="true">
+          <div class="date-ticket">
+            <div class="ticket-label">Un vale para ti</div>
+            <h3>Una cita sorpresa</h3>
+            <p>Tú eliges cuándo. Yo me encargo de preparar un plan bonito para los dos.</p>
+          </div>
+        </div>
+      </section>
     </div>
   </main>
   <footer>Hecho para ti, con todo mi amor <span>♥</span></footer>
@@ -560,6 +644,8 @@
     const giftButton = document.querySelector("#open-gift");
     const letter = document.querySelector("#love-letter");
     const giftHint = document.querySelector("#gift-hint");
+    const dateButton = document.querySelector("#open-date");
+    const dateTicket = document.querySelector("#date-ticket");
     const snowfall = document.querySelector("#snowfall");
     const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -599,6 +685,17 @@
             heart.addEventListener("animationend", () => heart.remove(), { once: true });
           }
         }
+      }
+    });
+
+    dateButton.addEventListener("click", () => {
+      const isOpening = !dateTicket.classList.contains("is-open");
+      dateTicket.classList.toggle("is-open", isOpening);
+      dateTicket.setAttribute("aria-hidden", String(!isOpening));
+      dateButton.setAttribute("aria-expanded", String(isOpening));
+      dateButton.textContent = isOpening ? "Cerrar el regalito" : "Y todavía hay otro regalito ✨";
+      if (isOpening) {
+        dateTicket.scrollIntoView({ behavior: prefersReducedMotion ? "auto" : "smooth", block: "center" });
       }
     });
   </script>
