@@ -540,7 +540,7 @@ setupCarouselDots("#photo-gallery", "#album-dots");
 /* Photo lightbox */
 const photoViewer = $<HTMLElement>("#photo-viewer");
 const viewerImage = $("#viewer-image") as HTMLImageElement | null;
-const viewerCaption = $("#viewer-caption");
+const viewerCaption = $<HTMLElement>("#viewer-caption");
 const viewerCount = $("#viewer-count");
 let activePhoto = 0;
 
@@ -551,7 +551,10 @@ function showPhoto(index: number) {
   if (!photo) return;
   viewerImage.src = photo.src;
   viewerImage.alt = photo.alt;
-  if (viewerCaption) viewerCaption.textContent = photo.caption;
+  if (viewerCaption) {
+    viewerCaption.textContent = photo.caption;
+    viewerCaption.hidden = !photo.caption;
+  }
   if (viewerCount) viewerCount.textContent = `${activePhoto + 1} / ${loveStory.photos.length}`;
 }
 
@@ -821,7 +824,17 @@ function updateCapsuleCountdown() {
 updateCapsuleCountdown();
 window.setInterval(updateCapsuleCountdown, 1000);
 
+const capsuleSeal = $<HTMLElement>("#capsule-seal");
 capsuleButton?.addEventListener("click", () => {
+  if (capsuleButton.dataset.locked === "true") {
+    if (capsuleSeal && !reducedMotion) {
+      capsuleSeal.classList.remove("is-shake");
+      void capsuleSeal.offsetWidth;
+      capsuleSeal.classList.add("is-shake");
+    }
+    announce("¡Todavía no, amor! 🔒 Esta cápsula solo se abrirá cuando yo la active el próximo año ♥", 4200);
+    return;
+  }
   const isOpen = capsuleNote?.hidden ?? true;
   if (capsuleNote) capsuleNote.hidden = !isOpen;
   capsuleEnvelope?.classList.toggle("is-open", isOpen);

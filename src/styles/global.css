@@ -1506,6 +1506,10 @@ h1 em {
   -webkit-backdrop-filter: blur(6px);
 }
 
+.polaroid.no-caption {
+  padding-bottom: 0.7rem;
+}
+
 .polaroid figcaption {
   display: grid;
   min-height: 3.7rem;
@@ -2087,6 +2091,25 @@ h1 em {
 
 .capsule-note p {
   margin: 0;
+}
+
+.capsule-locked-hint {
+  max-width: 22rem;
+  margin: 0.9rem auto 0;
+  color: var(--muted-soft);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+.envelope-seal.is-shake {
+  animation: seal-shake 0.45s ease both;
+}
+
+@keyframes seal-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px) rotate(-6deg); }
+  45% { transform: translateX(6px) rotate(6deg); }
+  70% { transform: translateX(-4px) rotate(-3deg); }
 }
 
 /* ===========================

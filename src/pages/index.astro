@@ -16,8 +16,8 @@ const chapters = [
   ["chapter-10", "Mi carta"],
   ["chapter-11", "Otro comienzo"],
 ];
-const coverPhoto = loveStory.photos[0]!;
-const endingPhoto = loveStory.photos[1] ?? coverPhoto;
+const coverPhoto = loveStory.coverPhoto;
+const endingPhoto = loveStory.endingPhoto;
 const capsuleDate = new Intl.DateTimeFormat("es", { dateStyle: "long", timeZone: "UTC" })
   .format(new Date(`${loveStory.capsule.opensAt.slice(0, 10)}T00:00:00Z`));
 const relationshipStartLabel = loveStory.relationshipStart
@@ -264,7 +264,7 @@ const wheelBulbs = Array.from({ length: 12 }, (_, i) => {
         <div class="section-heading reveal">
           <p class="eyebrow">Nuestro tiempo</p>
           <h2 id="chapter-3-title">Mis segundos <em>favoritos</em></h2>
-          <p>De todos los segundos que he vivido, mis favoritos son aquellos que he compartido contigo.</p>
+          <p>Para mí, desde el momento en que te conocí, mi vida ha sido como una montaña rusa de emociones de la que no quisiera bajar. Mua, te amo; no soy tan bueno escribiendo, te amo amor, mua.</p>
         </div>
         <p class="counter-hint" id="counter-hint" aria-live="polite"></p>
         {relationshipStartLabel && (
@@ -423,11 +423,11 @@ const wheelBulbs = Array.from({ length: 12 }, (_, i) => {
         <div class="section-heading reveal">
           <p class="eyebrow">Imágenes para volver a mirar</p>
           <h2 id="chapter-5-title">Un álbum <em>hecho de nosotros</em></h2>
-          <p>Toca cualquier foto para verla en grande y desliza para recorrerlas.</p>
+          <p>Imágenes donde me encanta cómo sales, mua ♥ Toca cualquier foto para verla en grande.</p>
         </div>
         <div class="photo-gallery" id="photo-gallery" role="group" aria-label="Fotos; desliza horizontalmente para recorrer el álbum" tabindex="0">
           {loveStory.photos.map((photo, index) => (
-            <figure class="polaroid" style={`--tilt: ${index % 2 === 0 ? "-1.8deg" : "1.8deg"}`}>
+            <figure class={`polaroid${photo.caption ? "" : " no-caption"}`} style={`--tilt: ${index % 2 === 0 ? "-1.8deg" : "1.8deg"}`}>
               <button class="photo-open" type="button" data-photo-index={index} aria-label={`Ampliar foto ${index + 1}`}>
                 <img
                   src={photo.src}
@@ -440,7 +440,7 @@ const wheelBulbs = Array.from({ length: 12 }, (_, i) => {
                 />
                 <span class="zoom-badge" aria-hidden="true">⤢</span>
               </button>
-              <figcaption>{photo.caption}</figcaption>
+              {photo.caption && <figcaption>{photo.caption}</figcaption>}
             </figure>
           ))}
         </div>
@@ -512,11 +512,11 @@ const wheelBulbs = Array.from({ length: 12 }, (_, i) => {
 
       <section class="chapter section-shell voucher-chapter" id="chapter-7" aria-labelledby="chapter-7-title">
         <div class="chapter-top">
-          <p class="chapter-number">Capítulo 07 <span>·</span> Pequeños regalos para ti</p>
+          <p class="chapter-number">Capítulo 07 <span>·</span> Un último regalo más</p>
           <button class="secret-heart" type="button" data-secret-heart aria-label="Descubrir un pequeño detalle">♥</button>
         </div>
         <div class="section-heading reveal">
-          <p class="eyebrow">Gira y gana tu vale</p>
+          <p class="eyebrow">Un último regalo más · gira y gana tu vale</p>
           <h2 id="chapter-7-title">La ruleta de <em>premios</em></h2>
           <p>Todos los posibles premios están aquí. Gira la ruleta y llévate el vale que te toque.</p>
         </div>
@@ -610,8 +610,8 @@ const wheelBulbs = Array.from({ length: 12 }, (_, i) => {
           <h2 id="chapter-8-title">Para nuestra Navidad <em>de 2027</em></h2>
           <p>Un mensaje guardado con cariño para volver a leerlo cuando llegue otra Navidad juntos.</p>
         </div>
-        <div class="capsule-envelope reveal" id="capsule-envelope">
-          <span class="envelope-seal" aria-hidden="true">✦</span>
+        <div class={`capsule-envelope reveal${loveStory.capsule.unlocked ? "" : " is-locked"}`} id="capsule-envelope">
+          <span class="envelope-seal" id="capsule-seal" aria-hidden="true">{loveStory.capsule.unlocked ? "✦" : "🔒"}</span>
           <p class="capsule-date">Cuenta atrás para el {capsuleDate}</p>
           <div class="capsule-countdown-grid" aria-hidden="true">
             <div class="capsule-cell"><span id="capsule-days">—</span><small>Días</small></div>
@@ -620,12 +620,25 @@ const wheelBulbs = Array.from({ length: 12 }, (_, i) => {
             <div class="capsule-cell"><span id="capsule-seconds">—</span><small>Seg</small></div>
           </div>
           <p class="sr-only" id="capsule-countdown" aria-live="polite">Calculando…</p>
-          <button class="secondary-button" id="open-capsule" type="button" aria-expanded="false" aria-controls="capsule-note">
-            Abrir la cápsula
-          </button>
-          <div class="capsule-note" id="capsule-note" hidden>
-            <p>“{loveStory.capsule.message}”</p>
-          </div>
+          {loveStory.capsule.unlocked ? (
+            <>
+              <button class="secondary-button" id="open-capsule" type="button" aria-expanded="false" aria-controls="capsule-note">
+                Abrir la cápsula
+              </button>
+              <div class="capsule-note" id="capsule-note" hidden>
+                <p>“{loveStory.capsule.message}”</p>
+              </div>
+            </>
+          ) : (
+            <>
+              <button class="secondary-button" id="open-capsule" type="button" data-locked="true">
+                🔒 Cápsula sellada
+              </button>
+              <p class="capsule-locked-hint" id="capsule-locked-hint">
+                Solo se abrirá cuando yo la active en nuestra próxima Navidad ♥
+              </p>
+            </>
+          )}
         </div>
         <a class="text-link" href="#chapter-9">Algo que nunca quiero olvidar <span aria-hidden="true">↓</span></a>
       </section>

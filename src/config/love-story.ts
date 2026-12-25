@@ -28,6 +28,8 @@ export type LoveStoryConfig = {
   initials: string;
   relationshipStart: string | null;
   timezone: "local";
+  coverPhoto: Photo;
+  endingPhoto: Photo;
   photos: Photo[];
   videos: { src: string; title: string; poster?: string }[];
   memories: Memory[];
@@ -45,7 +47,7 @@ export type LoveStoryConfig = {
   datePlans: string[];
   reflections: string[];
   letter: { paragraphs: string[]; signoff: string };
-  capsule: { opensAt: string; message: string };
+  capsule: { opensAt: string; message: string; unlocked: boolean };
   music: { source: string | null; initialVolume: number; notes: number[]; soundEffects: boolean };
   voiceAudio: string | null;
   secretPhoto: Photo | null;
@@ -64,25 +66,27 @@ export const loveStory: LoveStoryConfig = {
   initials: "",
   relationshipStart: "2025-01-04",
   timezone: "local",
+  coverPhoto: {
+    src: asset("/images/foto-navidad-1.webp"),
+    alt: "Ella con un ramo de flores junto a un árbol de Navidad.",
+    caption: "Tu sonrisa es mi regalo favorito.",
+    objectPosition: "center 18%",
+  },
+  endingPhoto: {
+    src: asset("/images/foto-navidad-2.webp"),
+    alt: "La pareja abrazada y sonriente con gorros de Santa Claus.",
+    caption: "Donde sea, si estamos juntos.",
+    objectPosition: "66% 32%",
+  },
   photos: [
-    {
-      src: asset("/images/foto-navidad-1.webp"),
-      alt: "Ella con un ramo de flores junto a un árbol de Navidad.",
-      caption: "Tu sonrisa es mi regalo favorito.",
-      objectPosition: "center 18%",
-    },
-    {
-      src: asset("/images/foto-navidad-2.webp"),
-      alt: "La pareja abrazada y sonriente con gorros de Santa Claus.",
-      caption: "Donde sea, si estamos juntos.",
-      objectPosition: "66% 32%",
-    },
-    {
-      src: asset("/images/foto-navidad-3.webp"),
-      alt: "Ella con un gorro de Santa Claus, sonriendo y sosteniendo un plato que dice Feliz Navidad.",
-      caption: "Un momento contigo que siempre voy a guardar.",
-      objectPosition: "center 28%",
-    },
+    { src: asset("/images/album-1.webp"), alt: "Foto de nuestro álbum 1.", caption: "", objectPosition: "50% 42%" },
+    { src: asset("/images/album-2.webp"), alt: "Foto de nuestro álbum 2.", caption: "", objectPosition: "62% 45%" },
+    { src: asset("/images/album-3.webp"), alt: "Foto de nuestro álbum 3.", caption: "", objectPosition: "52% 35%" },
+    { src: asset("/images/album-4.webp"), alt: "Foto de nuestro álbum 4.", caption: "", objectPosition: "46% 45%" },
+    { src: asset("/images/album-5.webp"), alt: "Foto de nuestro álbum 5.", caption: "", objectPosition: "50% 22%" },
+    { src: asset("/images/album-6.webp"), alt: "Foto de nuestro álbum 6.", caption: "", objectPosition: "66% 38%" },
+    { src: asset("/images/album-7.webp"), alt: "Foto de nuestro álbum 7.", caption: "", objectPosition: "50% 50%" },
+    { src: asset("/images/album-8.webp"), alt: "Foto de nuestro álbum 8.", caption: "", objectPosition: "45% 40%" },
   ],
   videos: [],
   memories: [
@@ -92,7 +96,7 @@ export const loveStory: LoveStoryConfig = {
       audioSrc: null,
       src: asset("/images/foto-navidad-1.webp"),
       alt: "Ella con un ramo de flores junto a un árbol de Navidad.",
-      caption: "Tu sonrisa ilumina la foto; las luces navideñas solo le hacen compañía.",
+      caption: "Me encanta cómo te ves con el azul, hace que parezcas un ángel. Pronto tendrás más flores amarillas y todas las que hay, porque tú te las mereces todas.",
       objectPosition: "center 18%",
     },
     {
@@ -101,7 +105,7 @@ export const loveStory: LoveStoryConfig = {
       audioSrc: null,
       src: asset("/images/foto-navidad-2.webp"),
       alt: "La pareja abrazada y sonriente con gorros de Santa Claus.",
-      caption: "No importa el lugar: contigo, cualquier momento se siente como hogar.",
+      caption: "Amor, esta foto es de mis favoritas que tenemos; si no recuerdas, es en mi cumpleaños, solo que la edité con IA djshjdsa.",
       objectPosition: "66% 32%",
     },
     {
@@ -110,23 +114,23 @@ export const loveStory: LoveStoryConfig = {
       audioSrc: null,
       src: asset("/images/foto-navidad-3.webp"),
       alt: "Ella con un gorro de Santa Claus, sonriendo y sosteniendo un plato que dice Feliz Navidad.",
-      caption: "Hasta una foto sencilla se convierte en un recuerdo que quiero guardar.",
+      caption: "¿Sabes cómo amo esta foto, amor? ajhda Te ves tan tierna como una niñita, mua, te amo bella.",
       objectPosition: "center 28%",
     },
   ],
   reasons: [
-    { id: "smile", title: "Tu sonrisa", message: "Amo la forma en que sonríes.", icon: "✧" },
-    { id: "beside-me", title: "Estar a mi lado", message: "Gracias por estar a mi lado.", icon: "♡" },
-    { id: "small-things", title: "Lo cotidiano", message: "Contigo aprendí que los pequeños momentos también pueden ser extraordinarios.", icon: "✦" },
-    { id: "our-future", title: "Lo que viene", message: "Me encanta imaginar nuestro futuro juntos.", icon: "❄" },
-    { id: "choose-us", title: "Elegirnos", message: "Mi deseo es que nunca nos falten razones para elegirnos.", icon: "♥" },
-    { id: "home", title: "Sentir hogar", message: "Donde sea, si estamos juntos.", icon: "⌂" },
-    { id: "memories", title: "Cada recuerdo", message: "Gracias por cada recuerdo y por todos los que todavía nos quedan por vivir.", icon: "☼" },
-    { id: "dreams", title: "Tus sueños", message: "Quiero escuchar tus sueños y seguir aprendiendo a amarte.", icon: "☆" },
-    { id: "laughter", title: "Nuestras risas", message: "Gracias por hacer especiales hasta los días más sencillos.", icon: "♪" },
-    { id: "together", title: "Compartir", message: "De todos los segundos que he vivido, mis favoritos son los que comparto contigo.", icon: "∞" },
-    { id: "hope", title: "La ilusión", message: "Me hace ilusión imaginar todo lo que todavía podemos vivir.", icon: "✿" },
-    { id: "love", title: "Tú", message: "Entre todas las cosas bonitas que me ha regalado la vida, encontrarte a ti siempre será mi favorita.", icon: "❋" },
+    { id: "carinosa", title: "Por cariñosa", message: "Eres súper cariñosa y siempre me haces sentir amado con cada abrazo y cada besito.", icon: "♡" },
+    { id: "loquita", title: "Por loquita", message: "Eres loquita sjahdjas, te amo. Nunca me aburro contigo y siempre me sacas mil risas.", icon: "✦" },
+    { id: "otaku", title: "Por otaku", message: "Por otaku, porque amo tus gustos, tu emoción cuando hablas de lo que te gusta y compartir ese mundo contigo.", icon: "★" },
+    { id: "detallista", title: "Por detallista", message: "Por detallista, porque siempre piensas en las pequeñas cosas que me hacen feliz.", icon: "✿" },
+    { id: "smile", title: "Tu sonrisa", message: "Amo la forma en que sonríes; con solo verte feliz ya me arreglas el día entero.", icon: "✧" },
+    { id: "ternura", title: "Tu ternura", message: "Tienes una ternura única que me derrite el corazón todos los días, mua.", icon: "♥" },
+    { id: "planes", title: "Nuestros planes", message: "Hasta jugar cartas, ver una peli o simplemente descansar juntos se vuelve mi plan favorito.", icon: "♪" },
+    { id: "abrazos", title: "Tus abrazos", message: "En tus abrazos siento una paz increíble, como si el mundo se detuviera un ratito.", icon: "∞" },
+    { id: "emociones", title: "Cómo iluminas mi vida", message: "Desde que llegaste, mi vida ha sido la mejor montaña rusa de emociones de la que nunca quiero bajar.", icon: "☼" },
+    { id: "autentica", title: "Tu forma de ser", message: "Amo lo auténtica que eres, tus caras graciosas y lo real que es todo contigo.", icon: "❄" },
+    { id: "our-future", title: "Nuestro futuro", message: "Me encanta imaginar todos los viajes, citas y Navidades que todavía nos faltan por vivir.", icon: "☆" },
+    { id: "love", title: "Simplemente tú", message: "Entre todas las cosas bonitas de la vida, encontrarte a ti siempre será mi favorita. Te amo bella.", icon: "❋" },
   ],
   dreams: [
     { id: "travel", title: "Viajar juntos", message: "Llenar el camino de lugares nuevos y recuerdos compartidos.", x: 18, y: 25 },
@@ -201,6 +205,7 @@ export const loveStory: LoveStoryConfig = {
   capsule: {
     opensAt: "2027-12-25T00:00:00",
     message: "Quiero que, cuando llegue nuestra próxima Navidad, podamos volver aquí y recordar todo lo que soñábamos hoy.",
+    unlocked: false,
   },
   music: {
     source: asset("/audio/noche-de-paz.mp3"),
