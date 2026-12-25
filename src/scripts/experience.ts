@@ -1,0 +1,1056 @@
+import { loveStory } from "../config/love-story";
+import { calendarDuration } from "../utils/calendar-duration.js";
+
+const $ = <T extends Element>(selector: string, root: ParentNode = document): T | null =>
+  root.querySelector<T>(selector);
+const $$ = <T extends Element>(selector: string, root: ParentNode = document): T[] =>
+  Array.from(root.querySelectorAll<T>(selector));
+
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const notice = $("#live-notice");
+let noticeTimeout = 0;
+let storageWarningShown = false;
+
+function announce(message: string, duration = 3200) {
+  if (!notice) return;
+  notice.textContent = message;
+  notice.classList.add("is-visible");
+  window.clearTimeout(noticeTimeout);
+  noticeTimeout = window.setTimeout(() => notice.classList.remove("is-visible"), duration);
+}
+
+function spawnSparkles(originX: number, originY: number, count = 16) {
+  if (reducedMotion) return;
+  for (let index = 0; index < count; index += 1) {
+    const particle = document.createElement("span");
+    particle.className = "celebration-particle";
+    particle.setAttribute("aria-hidden", "true");
+    particle.textContent = ["✦", "✧", "♥"][index % 3] ?? "✦";
+    particle.style.setProperty("--left", `${originX}px`);
+    particle.style.setProperty("--top", `${originY}px`);
+    particle.style.setProperty("--drift", `${(Math.random() - 0.5) * 140}px`);
+    particle.style.setProperty("--rise", `${-48 - Math.random() * 110}px`);
+    particle.style.setProperty("--delay", `${Math.random() * 0.22}s`);
+    particle.style.setProperty("--size", `${0.75 + Math.random() * 0.85}rem`);
+    document.body.append(particle);
+    particle.addEventListener("animationend", () => particle.remove(), { once: true });
+  }
+}
+
+function storageWarning(error: unknown) {
+  console.warn("No se pudo guardar el progreso en este dispositivo.", error);
+  if (!storageWarningShown) {
+    storageWarningShown = true;
+    announce("El navegador no permite guardar el progreso en este dispositivo.");
+  }
+}
+
+function readStringList(key: string): string[] {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return [];
+    const value: unknown = JSON.parse(raw);
+    return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+  } catch (error) {
+    storageWarning(error);
+    return [];
+  }
+}
+
+function saveStringList(key: string, values: Set<string>) {
+  try {
+    window.localStorage.setItem(key, JSON.stringify([...values]));
+  } catch (error) {
+    storageWarning(error);
+  }
+}
+
+function readVolume() {
+  try {
+    const saved = window.localStorage.getItem("love-story:volume");
+    const value = saved === null ? loveStory.music.initialVolume : Number(saved);
+    return Number.isFinite(value) && value >= 0 && value <= 1 ? value : loveStory.music.initialVolume;
+  } catch (error) {
+    storageWarning(error);
+    return loveStory.music.initialVolume;
+  }
+}
+
+function saveValue(key: string, value: string) {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch (error) {
+    storageWarning(error);
+  }
+}
+
+function showStoryDialog(title: string, message: string, imageSource?: string, audioSource?: string) {
+  const dialog = $("#story-dialog", document) as HTMLDialogElement | null;
+  const heading = $("#dialog-title");
+  const content = $("#dialog-message");
+  if (!dialog || !heading || !content) return;
+  heading.textContent = title;
+  content.textContent = message;
+  const image = $<HTMLImageElement>("#dialog-image");
+  if (image) {
+    image.hidden = !imageSource;
+    if (imageSource) image.src = imageSource;
+    else image.removeAttribute("src");
+  }
+  const audio = $<HTMLAudioElement>("#dialog-audio");
+  if (audio) {
+    audio.pause();
+    audio.hidden = !audioSource;
+    if (audioSource) audio.src = audioSource;
+    else audio.removeAttribute("src");
+  }
+  if (!dialog.open) dialog.showModal();
+}
+
+/* Scroll reveal */
+const revealNodes = $$<HTMLElement>(".reveal");
+if (reducedMotion || !("IntersectionObserver" in window)) {
+  revealNodes.forEach((node) => node.classList.add("is-visible"));
+} else {
+  document.documentElement.classList.add("has-reveal");
+  const revealObserver = new IntersectionObserver(
+    (entries, observer) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        entry.target.classList.add("is-visible");
+        observer.unobserve(entry.target);
+      }
+    },
+    { rootMargin: "0px 0px -8% 0px", threshold: 0.08 },
+  );
+  revealNodes.forEach((node) => revealObserver.observe(node));
+}
+
+/* Chapter progress & active nav link */
+const visitedChapters = new Set(readStringList("love-story:visited"));
+const chapters = $$(".chapter[id]");
+const navLinks = $$<HTMLAnchorElement>("[data-nav-chapter]");
+const progressTrack = $('.progress-track[role="progressbar"]');
+const progressFill = $<HTMLElement>("#progress-fill");
+const progressLabel = $("#progress-label");
+const completionMessage = $<HTMLElement>("#story-complete");
+const validChapterIds = new Set(chapters.map((chapter) => chapter.id));
+for (const id of [...visitedChapters]) {
+  if (!validChapterIds.has(id)) visitedChapters.delete(id);
+}
+
+function updateProgress() {
+  const total = chapters.length;
+  const percent = total === 0 ? 0 : Math.round((visitedChapters.size / total) * 100);
+  if (progressTrack) progressTrack.setAttribute("aria-valuenow", String(visitedChapters.size));
+  if (progressFill) progressFill.style.width = `${percent}%`;
+  if (progressLabel) progressLabel.textContent = `${visitedChapters.size} / ${total}`;
+  const wasComplete = completionMessage ? !completionMessage.hidden : false;
+  const isComplete = total > 0 && visitedChapters.size >= total;
+  if (completionMessage) completionMessage.hidden = !isComplete;
+  if (isComplete && !wasComplete) announce("Has recorrido toda la historia. Gracias por llegar hasta aquí.");
+}
+
+function setActiveNavChapter(id: string) {
+  for (const link of navLinks) {
+    const active = link.dataset.navChapter === id;
+    link.classList.toggle("is-active", active);
+    if (active) link.setAttribute("aria-current", "location");
+    else link.removeAttribute("aria-current");
+  }
+}
+
+updateProgress();
+if ("IntersectionObserver" in window) {
+  const chapterObserver = new IntersectionObserver(
+    (entries) => {
+      let changed = false;
+      for (const entry of entries) {
+        if (!entry.isIntersecting || !entry.target.id) continue;
+        if (!visitedChapters.has(entry.target.id)) {
+          visitedChapters.add(entry.target.id);
+          changed = true;
+        }
+      }
+      if (changed) {
+        saveStringList("love-story:visited", visitedChapters);
+        updateProgress();
+      }
+    },
+    { threshold: 0.2 },
+  );
+  const activeObserver = new IntersectionObserver(
+    (entries) => {
+      const visible = entries
+        .filter((entry) => entry.isIntersecting && entry.target.id)
+        .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+      if (visible) setActiveNavChapter(visible.target.id);
+    },
+    { rootMargin: "-25% 0px -55% 0px", threshold: [0, 0.25, 0.5] },
+  );
+  chapters.forEach((chapter) => {
+    chapterObserver.observe(chapter);
+    activeObserver.observe(chapter);
+  });
+}
+
+/* Close <details> menus on link click, outside tap, or Escape */
+const detailsMenus = $$<HTMLDetailsElement>(".chapter-index, .music-volume");
+$$<HTMLAnchorElement>("a[href^='#chapter-']").forEach((link) => {
+  link.addEventListener("click", () => {
+    const details = link.closest("nav")?.closest("details");
+    if (details) details.open = false;
+  });
+});
+
+document.addEventListener("click", (event) => {
+  const target = event.target as Node | null;
+  for (const menu of detailsMenus) {
+    if (menu.open && target && !menu.contains(target)) menu.open = false;
+  }
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    for (const menu of detailsMenus) {
+      if (menu.open) menu.open = false;
+    }
+  }
+});
+
+/* Hero gift button */
+const giftButton = $("#open-gift");
+giftButton?.addEventListener("click", () => {
+  giftButton.classList.add("is-open");
+  giftButton.setAttribute("aria-label", "Regalo abierto");
+  const bounds = giftButton.getBoundingClientRect();
+  spawnSparkles(bounds.left + bounds.width / 2, bounds.top + bounds.height * 0.42, 20);
+  window.setTimeout(() => {
+    $("#chapter-1")?.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
+  }, reducedMotion ? 0 : 280);
+});
+
+/* Secret hearts with unique messages & visual dots */
+const foundHearts = new Set(readStringList("love-story:hearts"));
+const heartButtons = $$<HTMLButtonElement>("[data-secret-heart]");
+const heartDots = $$<HTMLElement>("#heart-dots .heart-dot");
+const secretProgress = $("#secret-progress");
+const allHeartsMessage = $<HTMLElement>("#all-hearts-message");
+const secretPhoto = $<HTMLElement>("#secret-photo");
+
+function updateHeartProgress() {
+  for (const heart of heartButtons) {
+    const found = foundHearts.has(heart.dataset.secretHeart ?? "");
+    heart.classList.toggle("is-found", found);
+    heart.setAttribute("aria-pressed", String(found));
+  }
+  heartDots.forEach((dot, idx) => {
+    dot.classList.toggle("is-found", idx < foundHearts.size);
+  });
+  if (secretProgress) {
+    secretProgress.textContent = `Has encontrado ${foundHearts.size} de ${heartButtons.length}.`;
+  }
+  if (foundHearts.size >= heartButtons.length && heartButtons.length > 0) {
+    if (allHeartsMessage) allHeartsMessage.hidden = false;
+    if (secretPhoto) secretPhoto.hidden = false;
+  }
+}
+
+heartButtons.forEach((heart, index) => {
+  const id = heart.closest(".chapter")?.id || String(index + 1);
+  heart.dataset.secretHeart = id;
+  heart.addEventListener("click", () => {
+    const wasNew = !foundHearts.has(id);
+    foundHearts.add(id);
+    saveStringList("love-story:hearts", foundHearts);
+    updateHeartProgress();
+    if (wasNew) {
+      const rect = heart.getBoundingClientRect();
+      spawnSparkles(rect.left + rect.width / 2, rect.top + rect.height / 2, 10);
+    }
+    const message =
+      loveStory.heartMessages?.[index] ??
+      "Mi sorpresa favorita es seguir construyendo esta historia a tu lado.";
+    showStoryDialog(`Corazón secreto ${index + 1}`, message);
+  });
+});
+updateHeartProgress();
+
+/* Christmas tree interactive ornaments */
+const treeLayer = $("#tree-ornaments");
+const treeStar = $<SVGGElement>("#tree-star");
+const treeMeterFill = $<HTMLElement>("#tree-meter-fill");
+const foundOrnaments = new Set(readStringList("love-story:ornaments"));
+const treeProgress = $("#tree-progress");
+const treeComplete = $<HTMLElement>("#tree-complete");
+const treeRows = [
+  [50],
+  [41, 59],
+  [33, 50, 67],
+  [32, 50, 68],
+  [26, 50, 74],
+];
+const treePositions = treeRows.flatMap((row, rowIndex) =>
+  row.map((x) => ({ x, y: [24, 36, 48, 61, 74][rowIndex] })),
+);
+
+function updateTreeProgress() {
+  const total = loveStory.reasons.length;
+  const count = foundOrnaments.size;
+  if (treeProgress) treeProgress.textContent = `${count} de ${total} adornos descubiertos`;
+  if (treeMeterFill) treeMeterFill.style.width = `${total === 0 ? 0 : Math.round((count / total) * 100)}%`;
+  const complete = count >= total && total > 0;
+  if (treeComplete) treeComplete.hidden = !complete;
+  treeLayer?.classList.toggle("is-complete", complete);
+  treeStar?.classList.toggle("is-lit", complete);
+}
+
+loveStory.reasons.forEach((reason, index) => {
+  const position = treePositions[index];
+  if (!treeLayer || !position) return;
+  const ornament = document.createElement("button");
+  ornament.type = "button";
+  ornament.className = "ornament";
+  ornament.textContent = reason.icon;
+  ornament.style.setProperty("--x", `${position.x}%`);
+  ornament.style.setProperty("--y", `${position.y}%`);
+  ornament.setAttribute("aria-label", `Descubrir adorno: ${reason.title}`);
+  ornament.setAttribute("aria-pressed", String(foundOrnaments.has(reason.id)));
+  ornament.classList.toggle("is-found", foundOrnaments.has(reason.id));
+  ornament.addEventListener("click", () => {
+    playSoftChime();
+    const wasNew = !foundOrnaments.has(reason.id);
+    foundOrnaments.add(reason.id);
+    ornament.classList.add("is-found");
+    ornament.setAttribute("aria-pressed", "true");
+    saveStringList("love-story:ornaments", foundOrnaments);
+    updateTreeProgress();
+    if (wasNew) {
+      const rect = ornament.getBoundingClientRect();
+      spawnSparkles(rect.left + rect.width / 2, rect.top + rect.height / 2, 8);
+    }
+    showStoryDialog(reason.title, reason.message, reason.image, reason.audioSrc);
+  });
+  treeLayer.append(ornament);
+});
+updateTreeProgress();
+
+/* Constellation dreams */
+const foundDreams = new Set(readStringList("love-story:dreams"));
+const starMap = $("#star-map");
+const starProgress = $("#star-progress");
+const constellationLabel = $<HTMLElement>("#constellation-label");
+const dreamButtons = $$<HTMLButtonElement>("[data-dream]");
+
+function updateDreamProgress() {
+  if (starProgress) {
+    starProgress.textContent = `${foundDreams.size} de ${loveStory.dreams.length} sueños descubiertos`;
+  }
+  const complete = foundDreams.size === loveStory.dreams.length && loveStory.dreams.length > 0;
+  starMap?.classList.toggle("is-complete", complete);
+  if (constellationLabel) constellationLabel.hidden = !complete;
+}
+
+for (const button of dreamButtons) {
+  const dream = loveStory.dreams.find((item) => item.id === button.dataset.dream);
+  if (!dream) continue;
+  button.classList.toggle("is-found", foundDreams.has(dream.id));
+  button.setAttribute("aria-pressed", String(foundDreams.has(dream.id)));
+  button.addEventListener("click", () => {
+    playSoftChime();
+    const wasNew = !foundDreams.has(dream.id);
+    foundDreams.add(dream.id);
+    button.classList.add("is-found");
+    button.setAttribute("aria-pressed", "true");
+    saveStringList("love-story:dreams", foundDreams);
+    updateDreamProgress();
+    if (wasNew) {
+      const rect = button.getBoundingClientRect();
+      spawnSparkles(rect.left + rect.width / 2, rect.top + rect.height / 2, 10);
+    }
+    showStoryDialog(dream.title, dream.message);
+  });
+}
+updateDreamProgress();
+
+/* Carousel pagination dots helper */
+function setupCarouselDots(containerSelector: string, dotsSelector: string, counterSelector?: string) {
+  const container = $<HTMLElement>(containerSelector);
+  const dotsWrap = $<HTMLElement>(dotsSelector);
+  const counterEl = counterSelector ? $<HTMLElement>(counterSelector) : null;
+  if (!container || !dotsWrap) return;
+  const items = Array.from(container.children) as HTMLElement[];
+  if (items.length <= 1) return;
+
+  const dots = items.map((item, index) => {
+    const dot = document.createElement("button");
+    dot.type = "button";
+    dot.className = "carousel-dot";
+    dot.setAttribute("role", "tab");
+    dot.setAttribute("aria-label", `Ver elemento ${index + 1} de ${items.length}`);
+    dot.setAttribute("aria-selected", String(index === 0));
+    dot.addEventListener("click", () => {
+      item.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", inline: "center", block: "nearest" });
+    });
+    dotsWrap.append(dot);
+    return dot;
+  });
+
+  const setActive = (index: number) => {
+    dots.forEach((dot, i) => {
+      const active = i === index;
+      dot.classList.toggle("is-active", active);
+      dot.setAttribute("aria-selected", String(active));
+    });
+    if (counterEl) counterEl.textContent = `${index + 1} / ${items.length}`;
+  };
+
+  let rafId = 0;
+  const updateFromScroll = () => {
+    rafId = 0;
+    const containerRect = container.getBoundingClientRect();
+    const centerX = containerRect.left + containerRect.width / 2;
+    let closestIndex = 0;
+    let closestDist = Number.POSITIVE_INFINITY;
+    items.forEach((item, index) => {
+      const rect = item.getBoundingClientRect();
+      const itemCenter = rect.left + rect.width / 2;
+      const dist = Math.abs(itemCenter - centerX);
+      if (dist < closestDist) {
+        closestDist = dist;
+        closestIndex = index;
+      }
+    });
+    setActive(closestIndex);
+  };
+
+  container.addEventListener(
+    "scroll",
+    () => {
+      if (rafId === 0) rafId = window.requestAnimationFrame(updateFromScroll);
+    },
+    { passive: true },
+  );
+  setActive(0);
+}
+
+setupCarouselDots("#photo-gallery", "#album-dots");
+setupCarouselDots("#voucher-gallery", "#voucher-dots", "#voucher-counter");
+
+/* Photo lightbox */
+const photoViewer = $("#photo-viewer") as HTMLDialogElement | null;
+const viewerImage = $("#viewer-image") as HTMLImageElement | null;
+const viewerCaption = $("#viewer-caption");
+const viewerCount = $("#viewer-count");
+let activePhoto = 0;
+
+function showPhoto(index: number) {
+  if (loveStory.photos.length === 0 || !viewerImage || !photoViewer) return;
+  activePhoto = (index + loveStory.photos.length) % loveStory.photos.length;
+  const photo = loveStory.photos[activePhoto];
+  if (!photo) return;
+  viewerImage.src = photo.src;
+  viewerImage.alt = photo.alt;
+  if (viewerCaption) viewerCaption.textContent = photo.caption;
+  if (viewerCount) viewerCount.textContent = `${activePhoto + 1} / ${loveStory.photos.length}`;
+}
+
+$$<HTMLButtonElement>("[data-photo-index]").forEach((button) => {
+  button.addEventListener("click", () => {
+    showPhoto(Number(button.dataset.photoIndex) || 0);
+    photoViewer?.showModal();
+  });
+});
+$("#previous-photo")?.addEventListener("click", () => showPhoto(activePhoto - 1));
+$("#next-photo")?.addEventListener("click", () => showPhoto(activePhoto + 1));
+
+let touchStartX = 0;
+photoViewer?.addEventListener(
+  "touchstart",
+  (event) => {
+    touchStartX = event.changedTouches[0]?.clientX ?? 0;
+  },
+  { passive: true },
+);
+photoViewer?.addEventListener(
+  "touchend",
+  (event) => {
+    const endX = event.changedTouches[0]?.clientX ?? touchStartX;
+    if (Math.abs(endX - touchStartX) < 45) return;
+    showPhoto(activePhoto + (endX < touchStartX ? 1 : -1));
+  },
+  { passive: true },
+);
+
+document.addEventListener("keydown", (event) => {
+  if (!photoViewer?.open) return;
+  if (event.key === "ArrowRight") showPhoto(activePhoto + 1);
+  if (event.key === "ArrowLeft") showPhoto(activePhoto - 1);
+});
+
+/* Shared dialog close & backdrop click */
+$$<HTMLDialogElement>("dialog").forEach((dialog) => {
+  $$<HTMLButtonElement>("[data-close-dialog]", dialog).forEach((button) =>
+    button.addEventListener("click", () => dialog.close()),
+  );
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+  dialog.addEventListener("close", () => {
+    $<HTMLAudioElement>("#dialog-audio", dialog)?.pause();
+  });
+});
+
+/* Vouchers & polished PNG export */
+const savedVouchers = new Set(readStringList("love-story:vouchers"));
+for (const voucher of loveStory.vouchers) {
+  const card = $<HTMLElement>(`[data-voucher="${voucher.code}"]`);
+  const status = $(`[data-voucher-status="${voucher.code}"]`);
+  const redeemButton = $<HTMLButtonElement>(`[data-redeem="${voucher.code}"]`);
+  const updateVoucher = () => {
+    const redeemed = savedVouchers.has(voucher.code);
+    card?.classList.toggle("is-redeemed", redeemed);
+    if (status) status.textContent = redeemed ? "Canjeado ♥" : "";
+    if (redeemButton) redeemButton.textContent = redeemed ? "Deshacer canje" : "Canjear vale";
+  };
+  redeemButton?.addEventListener("click", () => {
+    const nowRedeemed = !savedVouchers.has(voucher.code);
+    if (nowRedeemed) savedVouchers.add(voucher.code);
+    else savedVouchers.delete(voucher.code);
+    saveStringList("love-story:vouchers", savedVouchers);
+    updateVoucher();
+    if (nowRedeemed) {
+      const rect = redeemButton.getBoundingClientRect();
+      spawnSparkles(rect.left + rect.width / 2, rect.top + rect.height / 2, 12);
+      announce(`¡Vale "${voucher.title}" canjeado! ♥`);
+    }
+  });
+  $<HTMLButtonElement>(`[data-save-voucher="${voucher.code}"]`)?.addEventListener("click", () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1080;
+    canvas.height = 680;
+    const context = canvas.getContext("2d");
+    if (!context) {
+      announce("No se pudo crear la imagen de este vale.");
+      return;
+    }
+    const bg = context.createLinearGradient(0, 0, canvas.width, canvas.height);
+    bg.addColorStop(0, "#fdf6ec");
+    bg.addColorStop(1, "#efe0c7");
+    context.fillStyle = bg;
+    context.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Outer solid champagne border
+    context.strokeStyle = "#c9a05c";
+    context.lineWidth = 4;
+    context.strokeRect(30, 30, canvas.width - 60, canvas.height - 60);
+
+    // Inner dashed gold ticket border
+    context.strokeStyle = "#e4c184";
+    context.lineWidth = 2.5;
+    context.setLineDash([12, 8]);
+    context.strokeRect(48, 48, canvas.width - 96, canvas.height - 96);
+    context.setLineDash([]);
+
+    // Top ornament & header
+    context.fillStyle = "#8a293f";
+    context.textAlign = "center";
+    context.font = "600 22px sans-serif";
+    context.fillText("✦   UN REGALO PARA TI   ✦", canvas.width / 2, 128);
+
+    // Divider line
+    context.strokeStyle = "rgba(201, 160, 92, 0.55)";
+    context.lineWidth = 1.5;
+    context.beginPath();
+    context.moveTo(310, 158);
+    context.lineTo(canvas.width - 310, 158);
+    context.stroke();
+
+    // Title
+    context.fillStyle = "#3a1e24";
+    context.font = "500 58px Georgia, serif";
+    context.fillText(voucher.title, canvas.width / 2, 265, 880);
+
+    // Wrapped description
+    context.fillStyle = "#52433a";
+    context.font = "400 28px Georgia, serif";
+    const words = voucher.description.split(/\s+/);
+    const lines: string[] = [];
+    let line = "";
+    for (const word of words) {
+      const candidate = line ? `${line} ${word}` : word;
+      if (context.measureText(candidate).width > 780 && line) {
+        lines.push(line);
+        line = word;
+      } else line = candidate;
+    }
+    if (line) lines.push(line);
+    lines.slice(0, 3).forEach((text, index) => context.fillText(text, canvas.width / 2, 355 + index * 46));
+
+    // Bottom code & signature
+    context.fillStyle = "#8a293f";
+    context.font = "600 22px sans-serif";
+    context.fillText(voucher.code, canvas.width / 2, 535);
+    context.fillStyle = "#8f6f41";
+    context.font = "italic 24px Georgia, serif";
+    context.fillText("Canjeable cuando tú quieras · ♥", canvas.width / 2, 582);
+
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        announce("No se pudo guardar la imagen del vale.");
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${voucher.code.toLowerCase()}.png`;
+      link.click();
+      announce("Imagen del vale lista para guardar.");
+      window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    }, "image/png");
+  });
+  updateVoucher();
+}
+
+/* Date roulette with non-repeating picks & sparkles */
+const dateWheel = $<HTMLElement>("#date-wheel");
+const dateResult = $("#date-result");
+const spinButton = $<HTMLButtonElement>("#spin-date");
+let lastPlanIndex = -1;
+let wheelAngle = 0;
+
+spinButton?.addEventListener("click", () => {
+  const plans = loveStory.datePlans;
+  if (plans.length === 0 || !dateResult) return;
+  let nextIndex = Math.floor(Math.random() * plans.length);
+  if (plans.length > 1 && nextIndex === lastPlanIndex) {
+    nextIndex = (nextIndex + 1 + Math.floor(Math.random() * (plans.length - 1))) % plans.length;
+  }
+  lastPlanIndex = nextIndex;
+  const plan = plans[nextIndex];
+  if (!plan) return;
+
+  spinButton.disabled = true;
+  spinButton.textContent = "Eligiendo nuestro plan…";
+  dateResult.textContent = "Girando…";
+  wheelAngle += 1440 + Math.floor(Math.random() * 360);
+  if (dateWheel) {
+    dateWheel.style.transform = `rotate(${wheelAngle}deg)`;
+  }
+  const reveal = () => {
+    dateResult.textContent = plan;
+    spinButton.disabled = false;
+    spinButton.textContent = "Girar de nuevo";
+    if (dateWheel) {
+      const rect = dateWheel.getBoundingClientRect();
+      spawnSparkles(rect.left + rect.width / 2, rect.top + rect.height / 2, 14);
+    }
+  };
+  if (reducedMotion) reveal();
+  else window.setTimeout(reveal, 2250);
+});
+
+/* 2027 Time Capsule 4-unit countdown */
+const capsuleEnvelope = $<HTMLElement>("#capsule-envelope");
+const capsuleButton = $<HTMLButtonElement>("#open-capsule");
+const capsuleNote = $<HTMLElement>("#capsule-note");
+const capsuleCountdown = $("#capsule-countdown");
+const capsuleDays = $("#capsule-days");
+const capsuleHours = $("#capsule-hours");
+const capsuleMinutes = $("#capsule-minutes");
+const capsuleSeconds = $("#capsule-seconds");
+const capsuleTarget = new Date(loveStory.capsule.opensAt);
+
+function updateCapsuleCountdown() {
+  const remaining = capsuleTarget.getTime() - Date.now();
+  if (remaining <= 0) {
+    if (capsuleDays) capsuleDays.textContent = "0";
+    if (capsuleHours) capsuleHours.textContent = "00";
+    if (capsuleMinutes) capsuleMinutes.textContent = "00";
+    if (capsuleSeconds) capsuleSeconds.textContent = "00";
+    if (capsuleCountdown) capsuleCountdown.textContent = "La Navidad de 2027 ya llegó.";
+    return;
+  }
+  const days = Math.floor(remaining / 86_400_000);
+  const hours = Math.floor((remaining % 86_400_000) / 3_600_000);
+  const minutes = Math.floor((remaining % 3_600_000) / 60_000);
+  const seconds = Math.floor((remaining % 60_000) / 1_000);
+  if (capsuleDays) capsuleDays.textContent = String(days);
+  if (capsuleHours) capsuleHours.textContent = String(hours).padStart(2, "0");
+  if (capsuleMinutes) capsuleMinutes.textContent = String(minutes).padStart(2, "0");
+  if (capsuleSeconds) capsuleSeconds.textContent = String(seconds).padStart(2, "0");
+  if (capsuleCountdown) {
+    capsuleCountdown.textContent = `${days} días, ${hours} horas, ${minutes} minutos y ${seconds} segundos`;
+  }
+}
+updateCapsuleCountdown();
+window.setInterval(updateCapsuleCountdown, 1000);
+
+capsuleButton?.addEventListener("click", () => {
+  const isOpen = capsuleNote?.hidden ?? true;
+  if (capsuleNote) capsuleNote.hidden = !isOpen;
+  capsuleEnvelope?.classList.toggle("is-open", isOpen);
+  capsuleButton.setAttribute("aria-expanded", String(isOpen));
+  capsuleButton.textContent = isOpen ? "Cerrar la cápsula" : "Abrir la cápsula";
+  if (isOpen) {
+    const rect = capsuleButton.getBoundingClientRect();
+    spawnSparkles(rect.left + rect.width / 2, rect.top, 12);
+  }
+});
+
+/* Love letter envelope */
+const letterButton = $<HTMLButtonElement>("#open-letter");
+const finalLetter = $<HTMLElement>("#final-letter");
+const letterEnvelope = $<HTMLElement>("#letter-envelope");
+letterButton?.addEventListener("click", () => {
+  if (!finalLetter || !letterEnvelope) return;
+  const rect = letterEnvelope.getBoundingClientRect();
+  spawnSparkles(rect.left + rect.width / 2, rect.top + rect.height / 2, 16);
+  finalLetter.hidden = false;
+  letterEnvelope.hidden = true;
+  letterButton.setAttribute("aria-expanded", "true");
+  finalLetter.focus({ preventScroll: true });
+  finalLetter.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
+});
+$("#read-letter")?.addEventListener("click", () => {
+  finalLetter?.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
+  finalLetter?.focus({ preventScroll: true });
+});
+
+/* Initials secret */
+const initialsButton = $("[data-initials-secret]");
+initialsButton?.addEventListener("click", () => {
+  showStoryDialog(
+    loveStory.initials,
+    "Una pequeña constelación, hecha de dos iniciales y todos los sueños que todavía nos esperan.",
+  );
+});
+
+/* Relationship counter with graceful timeless fallback */
+const startDateText = loveStory.relationshipStart;
+const counterHint = $("#counter-hint");
+const counter = $<HTMLElement>("#relationship-counter");
+const counterTimeless = $<HTMLElement>("#counter-timeless");
+
+function parseLocalDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const [yearText, monthText, dayText] = value.split("-");
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const day = Number(dayText);
+  const date = new Date(year, month - 1, day);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day ? date : null;
+}
+
+function updateRelationshipCounter(start: Date) {
+  const duration = calendarDuration(start, new Date());
+  if (!duration) {
+    if (counterHint) counterHint.textContent = "La fecha de inicio está en el futuro.";
+    if (counter) counter.hidden = true;
+    if (counterTimeless) counterTimeless.hidden = false;
+    return;
+  }
+  for (const [unit, value] of Object.entries(duration)) {
+    const element = $(`[data-counter="${unit}"]`);
+    if (element) element.textContent = String(value).padStart(2, "0");
+  }
+}
+
+if (startDateText) {
+  const startDate = parseLocalDate(startDateText);
+  if (startDate) {
+    if (counterHint) counterHint.textContent = "";
+    if (counter) counter.hidden = false;
+    if (counterTimeless) counterTimeless.hidden = true;
+    updateRelationshipCounter(startDate);
+    window.setInterval(() => updateRelationshipCounter(startDate), 1000);
+  } else {
+    if (counterHint) counterHint.textContent = "";
+    if (counter) counter.hidden = true;
+    if (counterTimeless) counterTimeless.hidden = false;
+  }
+} else {
+  if (counterHint) counterHint.textContent = "";
+  if (counter) counter.hidden = true;
+  if (counterTimeless) counterTimeless.hidden = false;
+}
+
+/* Warm celesta / music-box audio synthesis */
+const musicButton = $<HTMLButtonElement>("#toggle-music");
+const volumeControl = $<HTMLInputElement>("#volume-control");
+const musicStatus = $("#music-status");
+const volumeValue = $("#volume-value");
+const audioTrack = $<HTMLAudioElement>("#music-track");
+let audioContext: AudioContext | null = null;
+let masterGain: GainNode | null = null;
+let musicFilter: BiquadFilterNode | null = null;
+let musicTimer = 0;
+let noteIndex = 0;
+let musicIsPlaying = false;
+let volume = readVolume();
+if (volumeControl) volumeControl.value = String(volume);
+if (volumeValue) volumeValue.textContent = `${Math.round(volume * 100)}%`;
+if (audioTrack) audioTrack.volume = volume;
+try {
+  if (window.localStorage.getItem("love-story:music-enabled") === "true" && musicStatus) {
+    musicStatus.textContent = "Tu preferencia está guardada; toca el botón para reproducir la melodía.";
+  }
+} catch (error) {
+  storageWarning(error);
+}
+
+function ensureAudioGraph() {
+  if (!window.AudioContext) throw new Error("Web Audio no está disponible en este navegador.");
+  if (!audioContext) audioContext = new window.AudioContext();
+  if (!musicFilter) {
+    musicFilter = audioContext.createBiquadFilter();
+    musicFilter.type = "lowpass";
+    musicFilter.frequency.value = 2400;
+    musicFilter.Q.value = 0.7;
+  }
+  if (!masterGain) {
+    masterGain = audioContext.createGain();
+    masterGain.gain.value = volume;
+    musicFilter.connect(masterGain);
+    masterGain.connect(audioContext.destination);
+  }
+}
+
+function triggerMusicBoxTone(frequency: number, duration = 0.85, peak = 0.28) {
+  if (!audioContext || !musicFilter || audioContext.state !== "running") return;
+  const now = audioContext.currentTime;
+
+  const fundamental = audioContext.createOscillator();
+  const harmonic = audioContext.createOscillator();
+  const env = audioContext.createGain();
+  const harmGain = audioContext.createGain();
+
+  fundamental.type = "triangle";
+  fundamental.frequency.setValueAtTime(frequency, now);
+  harmonic.type = "sine";
+  harmonic.frequency.setValueAtTime(frequency * 2, now);
+
+  harmGain.gain.setValueAtTime(0.18, now);
+  env.gain.setValueAtTime(0.0001, now);
+  env.gain.linearRampToValueAtTime(peak, now + 0.025);
+  env.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+  fundamental.connect(env);
+  harmonic.connect(harmGain);
+  harmGain.connect(env);
+  env.connect(musicFilter);
+
+  fundamental.start(now);
+  harmonic.start(now);
+  fundamental.stop(now + duration + 0.04);
+  harmonic.stop(now + duration + 0.04);
+}
+
+function playNote() {
+  const frequency = loveStory.music.notes[noteIndex] ?? 659.25;
+  triggerMusicBoxTone(frequency, 1.05, 0.26);
+  noteIndex = (noteIndex + 1) % loveStory.music.notes.length;
+}
+
+function playSoftChime() {
+  if (!loveStory.music.soundEffects) return;
+  try {
+    ensureAudioGraph();
+    void audioContext
+      ?.resume()
+      .then(() => {
+        triggerMusicBoxTone(987.77, 0.55, 0.14);
+        if (!musicIsPlaying) window.setTimeout(() => void audioContext?.suspend(), 650);
+      })
+      .catch(() => {
+        // Silent fallback on autoplay-restricted devices
+      });
+  } catch {
+    // Web Audio unavailable
+  }
+}
+
+function scheduleNote() {
+  if (!musicIsPlaying || audioTrack) return;
+  playNote();
+  musicTimer = window.setTimeout(scheduleNote, 620);
+}
+
+async function setMusicPlaying(playing: boolean) {
+  if (!musicButton) return;
+  musicButton.disabled = true;
+  try {
+    if (playing) {
+      if (audioTrack) {
+        audioTrack.volume = volume;
+        await audioTrack.play();
+      } else {
+        ensureAudioGraph();
+        await audioContext?.resume();
+        if (!audioContext || audioContext.state !== "running") {
+          throw new Error("El navegador no pudo activar el audio.");
+        }
+        musicIsPlaying = true;
+        scheduleNote();
+      }
+      musicIsPlaying = true;
+      musicButton.classList.add("is-playing");
+      musicButton.setAttribute("aria-pressed", "true");
+      musicButton.setAttribute("aria-label", "Pausar melodía navideña");
+      if (musicStatus) musicStatus.textContent = "Melodía navideña activada.";
+      saveValue("love-story:music-enabled", "true");
+    } else {
+      musicIsPlaying = false;
+      window.clearTimeout(musicTimer);
+      if (audioTrack) audioTrack.pause();
+      if (audioContext?.state === "running") await audioContext.suspend();
+      musicButton.classList.remove("is-playing");
+      musicButton.setAttribute("aria-pressed", "false");
+      musicButton.setAttribute("aria-label", "Activar melodía navideña");
+      if (musicStatus) musicStatus.textContent = "Melodía pausada.";
+      saveValue("love-story:music-enabled", "false");
+    }
+  } catch (error) {
+    if (musicStatus) musicStatus.textContent = "No se pudo reproducir la música. Revisa los ajustes de audio.";
+    console.error("No se pudo cambiar el estado de la música.", error);
+  } finally {
+    musicButton.disabled = false;
+  }
+}
+
+musicButton?.addEventListener("click", () => void setMusicPlaying(!musicIsPlaying));
+volumeControl?.addEventListener("input", () => {
+  volume = Number(volumeControl.value);
+  if (volumeValue) volumeValue.textContent = `${Math.round(volume * 100)}%`;
+  if (masterGain) masterGain.gain.value = volume;
+  if (audioTrack) audioTrack.volume = volume;
+  saveValue("love-story:volume", String(volume));
+});
+
+const voiceAudio = $<HTMLAudioElement>("#voice-audio");
+let previousMusicVolume = volume;
+voiceAudio?.addEventListener("play", () => {
+  previousMusicVolume = volume;
+  if (audioTrack) audioTrack.volume = Math.min(volume, 0.06);
+  if (masterGain) masterGain.gain.value = Math.min(volume, 0.06);
+});
+const restoreMusicVolume = () => {
+  if (audioTrack) audioTrack.volume = previousMusicVolume;
+  if (masterGain) masterGain.gain.value = previousMusicVolume;
+};
+voiceAudio?.addEventListener("pause", restoreMusicVolume);
+voiceAudio?.addEventListener("ended", restoreMusicVolume);
+
+/* Christmas Day surprise */
+let christmasMomentShown = false;
+function checkChristmasMoment() {
+  const now = new Date();
+  if (christmasMomentShown || now.getMonth() !== 11 || now.getDate() !== 25) return;
+  const dateKey = `love-story:christmas-surprise:${now.getFullYear()}`;
+  try {
+    if (window.localStorage.getItem(dateKey) === "shown") {
+      christmasMomentShown = true;
+      return;
+    }
+    window.localStorage.setItem(dateKey, "shown");
+  } catch (error) {
+    storageWarning(error);
+  }
+  christmasMomentShown = true;
+  announce("Feliz Navidad. Ojalá hoy esté lleno de pequeños momentos bonitos. ♥", 6000);
+  spawnSparkles(window.innerWidth / 2, window.innerHeight * 0.45, 16);
+}
+checkChristmasMoment();
+window.setInterval(checkChristmasMoment, 30_000);
+
+/* Soft ivory & champagne-gold snowfall (iPhone 14 60fps tuned) */
+const snowCanvas = $<HTMLCanvasElement>("#snow-canvas");
+const snowContext = snowCanvas?.getContext("2d") ?? null;
+if (snowCanvas && snowContext && loveStory.visual.snow && !reducedMotion) {
+  type Snowflake = {
+    x: number;
+    y: number;
+    radius: number;
+    speed: number;
+    swayAmp: number;
+    swaySpeed: number;
+    phase: number;
+    alpha: number;
+    color: string;
+  };
+  let snowflakes: Snowflake[] = [];
+  let snowFrame = 0;
+  let width = 0;
+  let height = 0;
+  let lastSnowTime = 0;
+
+  const resizeCanvas = () => {
+    const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
+    width = window.innerWidth;
+    height = window.innerHeight;
+    snowCanvas.width = Math.round(width * ratio);
+    snowCanvas.height = Math.round(height * ratio);
+    snowCanvas.style.width = `${width}px`;
+    snowCanvas.style.height = `${height}px`;
+    snowContext.setTransform(ratio, 0, 0, ratio, 0, 0);
+    const maxFlakes = width < 680 ? 28 : 42;
+    snowflakes = Array.from({ length: maxFlakes }, (_, i) => ({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      radius: 0.7 + Math.random() * 1.9,
+      speed: 0.25 + Math.random() * 0.55,
+      swayAmp: 0.12 + Math.random() * 0.28,
+      swaySpeed: 0.0006 + Math.random() * 0.0008,
+      phase: Math.random() * Math.PI * 2,
+      alpha: 0.22 + Math.random() * 0.45,
+      color: i % 5 === 0 ? "#f8e3b7" : "#fdf6ec",
+    }));
+  };
+
+  const drawSnow = (time: number) => {
+    snowFrame = 0;
+    if (document.visibilityState !== "visible") return;
+    if (time - lastSnowTime < 32) {
+      snowFrame = window.requestAnimationFrame(drawSnow);
+      return;
+    }
+    lastSnowTime = time;
+    snowContext.clearRect(0, 0, width, height);
+    for (const flake of snowflakes) {
+      snowContext.globalAlpha = flake.alpha;
+      snowContext.fillStyle = flake.color;
+      snowContext.beginPath();
+      snowContext.arc(flake.x, flake.y, flake.radius, 0, Math.PI * 2);
+      snowContext.fill();
+      flake.y += flake.speed;
+      flake.x += Math.sin(time * flake.swaySpeed + flake.phase) * flake.swayAmp;
+      if (flake.y > height + 4) {
+        flake.y = -4;
+        flake.x = Math.random() * width;
+      }
+      if (flake.x < -4) flake.x = width + 4;
+      if (flake.x > width + 4) flake.x = -4;
+    }
+    snowContext.globalAlpha = 1;
+    snowFrame = window.requestAnimationFrame(drawSnow);
+  };
+
+  const startSnow = () => {
+    if (snowFrame === 0 && document.visibilityState === "visible") {
+      snowFrame = window.requestAnimationFrame(drawSnow);
+    }
+  };
+  const stopSnow = () => {
+    if (snowFrame !== 0) window.cancelAnimationFrame(snowFrame);
+    snowFrame = 0;
+    snowContext.clearRect(0, 0, width, height);
+  };
+
+  resizeCanvas();
+  startSnow();
+  window.addEventListener("resize", resizeCanvas, { passive: true });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") startSnow();
+    else stopSnow();
+  });
+}
