@@ -164,8 +164,8 @@ export const loveStory: LoveStoryConfig = {
     message: "Quiero que, cuando llegue nuestra próxima Navidad, podamos volver aquí y recordar todo lo que soñábamos hoy.",
   },
   music: {
-    source: null,
-    initialVolume: 0.22,
+    source: asset("/audio/noche-de-paz.mp3"),
+    initialVolume: 0.45,
     notes: [
       659.25, 783.99, 987.77, 783.99,
       880.0, 659.25, 783.99, 587.33,

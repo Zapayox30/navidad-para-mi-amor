@@ -84,6 +84,20 @@ function saveValue(key: string, value: string) {
   }
 }
 
+const modalScrollPositions = new WeakMap<HTMLDialogElement, number>();
+
+function openModalPreservingScroll(dialog: HTMLDialogElement) {
+  const savedY = window.scrollY;
+  modalScrollPositions.set(dialog, savedY);
+  if (!dialog.open) dialog.showModal();
+  dialog.focus({ preventScroll: true });
+  window.requestAnimationFrame(() => {
+    if (Math.abs(window.scrollY - savedY) > 2) {
+      window.scrollTo({ top: savedY, behavior: "instant" });
+    }
+  });
+}
+
 function showStoryDialog(title: string, message: string, imageSource?: string, audioSource?: string) {
   const dialog = $("#story-dialog", document) as HTMLDialogElement | null;
   const heading = $("#dialog-title");
@@ -104,7 +118,7 @@ function showStoryDialog(title: string, message: string, imageSource?: string, a
     if (audioSource) audio.src = audioSource;
     else audio.removeAttribute("src");
   }
-  if (!dialog.open) dialog.showModal();
+  openModalPreservingScroll(dialog);
 }
 
 /* Scroll reveal */
@@ -276,13 +290,20 @@ heartButtons.forEach((heart, index) => {
 });
 updateHeartProgress();
 
-/* Christmas tree interactive ornaments */
+/* Christmas tree interactive ornaments (inline reveal, zero scroll jump) */
 const treeLayer = $("#tree-ornaments");
 const treeStar = $<SVGGElement>("#tree-star");
 const treeMeterFill = $<HTMLElement>("#tree-meter-fill");
+const treeReasonCard = $<HTMLElement>("#tree-reason-card");
+const treeReasonIcon = $<HTMLElement>("#tree-reason-icon");
+const treeReasonTitle = $<HTMLElement>("#tree-reason-title");
+const treeReasonMessage = $<HTMLElement>("#tree-reason-message");
+const treeReasonImage = $<HTMLImageElement>("#tree-reason-image");
+const treeReasonAudio = $<HTMLAudioElement>("#tree-reason-audio");
 const foundOrnaments = new Set(readStringList("love-story:ornaments"));
 const treeProgress = $("#tree-progress");
 const treeComplete = $<HTMLElement>("#tree-complete");
+const ornamentButtons: HTMLButtonElement[] = [];
 const treeRows = [
   [50],
   [41, 59],
@@ -293,6 +314,13 @@ const treeRows = [
 const treePositions = treeRows.flatMap((row, rowIndex) =>
   row.map((x) => ({ x, y: [24, 36, 48, 61, 74][rowIndex] })),
 );
+
+function popInlineCard(card: HTMLElement | null) {
+  if (!card || reducedMotion) return;
+  card.classList.remove("is-pop");
+  void card.offsetWidth;
+  card.classList.add("is-pop");
+}
 
 function updateTreeProgress() {
   const total = loveStory.reasons.length;
@@ -321,24 +349,43 @@ loveStory.reasons.forEach((reason, index) => {
     playSoftChime();
     const wasNew = !foundOrnaments.has(reason.id);
     foundOrnaments.add(reason.id);
+    ornamentButtons.forEach((btn) => btn.classList.toggle("is-active", btn === ornament));
     ornament.classList.add("is-found");
     ornament.setAttribute("aria-pressed", "true");
     saveStringList("love-story:ornaments", foundOrnaments);
     updateTreeProgress();
+    if (treeReasonIcon) treeReasonIcon.textContent = reason.icon;
+    if (treeReasonTitle) treeReasonTitle.textContent = reason.title;
+    if (treeReasonMessage) treeReasonMessage.textContent = reason.message;
+    if (treeReasonImage) {
+      treeReasonImage.hidden = !reason.image;
+      if (reason.image) treeReasonImage.src = reason.image;
+      else treeReasonImage.removeAttribute("src");
+    }
+    if (treeReasonAudio) {
+      treeReasonAudio.pause();
+      treeReasonAudio.hidden = !reason.audioSrc;
+      if (reason.audioSrc) treeReasonAudio.src = reason.audioSrc;
+      else treeReasonAudio.removeAttribute("src");
+    }
+    popInlineCard(treeReasonCard);
     if (wasNew) {
       const rect = ornament.getBoundingClientRect();
       spawnSparkles(rect.left + rect.width / 2, rect.top + rect.height / 2, 8);
     }
-    showStoryDialog(reason.title, reason.message, reason.image, reason.audioSrc);
   });
+  ornamentButtons.push(ornament);
   treeLayer.append(ornament);
 });
 updateTreeProgress();
 
-/* Constellation dreams */
+/* Constellation dreams (inline reveal, zero scroll jump) */
 const foundDreams = new Set(readStringList("love-story:dreams"));
 const starMap = $("#star-map");
 const starProgress = $("#star-progress");
+const dreamRevealCard = $<HTMLElement>("#dream-reveal-card");
+const dreamRevealTitle = $<HTMLElement>("#dream-reveal-title");
+const dreamRevealMessage = $<HTMLElement>("#dream-reveal-message");
 const constellationLabel = $<HTMLElement>("#constellation-label");
 const dreamButtons = $$<HTMLButtonElement>("[data-dream]");
 
@@ -360,15 +407,18 @@ for (const button of dreamButtons) {
     playSoftChime();
     const wasNew = !foundDreams.has(dream.id);
     foundDreams.add(dream.id);
+    dreamButtons.forEach((btn) => btn.classList.toggle("is-active", btn === button));
     button.classList.add("is-found");
     button.setAttribute("aria-pressed", "true");
     saveStringList("love-story:dreams", foundDreams);
     updateDreamProgress();
+    if (dreamRevealTitle) dreamRevealTitle.textContent = dream.title;
+    if (dreamRevealMessage) dreamRevealMessage.textContent = dream.message;
+    popInlineCard(dreamRevealCard);
     if (wasNew) {
       const rect = button.getBoundingClientRect();
       spawnSparkles(rect.left + rect.width / 2, rect.top + rect.height / 2, 10);
     }
-    showStoryDialog(dream.title, dream.message);
   });
 }
 updateDreamProgress();
@@ -458,7 +508,7 @@ function showPhoto(index: number) {
 $$<HTMLButtonElement>("[data-photo-index]").forEach((button) => {
   button.addEventListener("click", () => {
     showPhoto(Number(button.dataset.photoIndex) || 0);
-    photoViewer?.showModal();
+    if (photoViewer) openModalPreservingScroll(photoViewer);
   });
 });
 $("#previous-photo")?.addEventListener("click", () => showPhoto(activePhoto - 1));
@@ -498,6 +548,17 @@ $$<HTMLDialogElement>("dialog").forEach((dialog) => {
   });
   dialog.addEventListener("close", () => {
     $<HTMLAudioElement>("#dialog-audio", dialog)?.pause();
+    const savedY = modalScrollPositions.get(dialog);
+    if (savedY !== undefined) {
+      if (Math.abs(window.scrollY - savedY) > 2) {
+        window.scrollTo({ top: savedY, behavior: "instant" });
+      }
+      window.requestAnimationFrame(() => {
+        if (Math.abs(window.scrollY - savedY) > 2) {
+          window.scrollTo({ top: savedY, behavior: "instant" });
+        }
+      });
+    }
   });
 });
 
@@ -881,10 +942,17 @@ async function setMusicPlaying(playing: boolean) {
   musicButton.disabled = true;
   try {
     if (playing) {
+      let playedTrack = false;
       if (audioTrack) {
         audioTrack.volume = volume;
-        await audioTrack.play();
-      } else {
+        try {
+          await audioTrack.play();
+          playedTrack = true;
+        } catch (trackError) {
+          console.warn("No se pudo reproducir el archivo de audio; usando melodía alternativa.", trackError);
+        }
+      }
+      if (!playedTrack) {
         ensureAudioGraph();
         await audioContext?.resume();
         if (!audioContext || audioContext.state !== "running") {
@@ -896,8 +964,8 @@ async function setMusicPlaying(playing: boolean) {
       musicIsPlaying = true;
       musicButton.classList.add("is-playing");
       musicButton.setAttribute("aria-pressed", "true");
-      musicButton.setAttribute("aria-label", "Pausar melodía navideña");
-      if (musicStatus) musicStatus.textContent = "Melodía navideña activada.";
+      musicButton.setAttribute("aria-label", "Pausar Noche de Paz");
+      if (musicStatus) musicStatus.textContent = "Reproduciendo: Noche de Paz";
       saveValue("love-story:music-enabled", "true");
     } else {
       musicIsPlaying = false;
@@ -906,8 +974,8 @@ async function setMusicPlaying(playing: boolean) {
       if (audioContext?.state === "running") await audioContext.suspend();
       musicButton.classList.remove("is-playing");
       musicButton.setAttribute("aria-pressed", "false");
-      musicButton.setAttribute("aria-label", "Activar melodía navideña");
-      if (musicStatus) musicStatus.textContent = "Melodía pausada.";
+      musicButton.setAttribute("aria-label", "Reproducir Noche de Paz");
+      if (musicStatus) musicStatus.textContent = "Noche de Paz en pausa.";
       saveValue("love-story:music-enabled", "false");
     }
   } catch (error) {
