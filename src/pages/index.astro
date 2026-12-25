@@ -104,6 +104,18 @@ const wheelBulbs = Array.from({ length: 12 }, (_, i) => {
     <a class="skip-link" href="#chapter-1">Saltar al regalo</a>
     <div class="ambient" aria-hidden="true"><canvas id="snow-canvas"></canvas></div>
 
+    <div class="welcome-gate" id="welcome-gate" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
+      <div class="welcome-card">
+        <span class="welcome-star" aria-hidden="true">✦</span>
+        <p class="eyebrow">Feliz Navidad, {loveStory.partnerName}</p>
+        <h2 id="welcome-title">Tengo un regalo<br /><em>especial para ti</em></h2>
+        <p class="welcome-copy">Sube el volumen para vivirlo con música navideña.</p>
+        <button class="primary-button welcome-btn" id="enter-experience" type="button">
+          ♫ Entrar y abrir mi sorpresa
+        </button>
+      </div>
+    </div>
+
     <header class="story-progress" aria-label="Progreso de la historia">
       <div class="story-progress-inner">
         <span class="progress-pill" id="progress-label">0 / 12</span>
@@ -173,7 +185,6 @@ const wheelBulbs = Array.from({ length: 12 }, (_, i) => {
             <span class="button-label">Abrir mi regalo</span>
           </button>
           <p class="hero-note">Un pequeño viaje por todo lo que siento por ti.</p>
-          <p class="music-autoplay-hint" id="music-autoplay-hint">♫ Toca en cualquier parte para escuchar Jingle Bells</p>
         </div>
         <a class="scroll-cue" href="#chapter-1">
           <span>Desliza despacio</span>
@@ -658,15 +669,18 @@ const wheelBulbs = Array.from({ length: 12 }, (_, i) => {
           ))}
         </div>
         <div class="secret-progress reveal">
-          <p class="eyebrow">Pequeños secretos</p>
-          <p>Hay diez corazones escondidos a lo largo de esta historia.</p>
+          <p class="eyebrow">Recompensa secreta</p>
+          <p>Hay 10 corazones escondidos por toda esta historia. ¡Encuéntralos todos para desbloquear mi carta final! ♥</p>
           <div class="heart-dots" id="heart-dots" aria-hidden="true">
             {Array.from({ length: heartCount }).map(() => <span class="heart-dot">♥</span>)}
           </div>
           <p id="secret-progress" aria-live="polite">Has encontrado 0 de {heartCount}.</p>
           <p class="secret-reveal" id="all-hearts-message" hidden>
-            Mi sorpresa favorita es seguir construyendo esta historia a tu lado. ♥
+            ¡Encontraste los 10 corazones! Ya desbloqueaste tu carta especial ♥
           </p>
+          <a class="primary-button unlock-letter-link" id="go-to-letter-link" href="#chapter-10" hidden>
+            Ir a abrir mi carta ♥
+          </a>
           {loveStory.secretPhoto && (
             <figure class="secret-photo" id="secret-photo" hidden>
               <img src={loveStory.secretPhoto.src} alt={loveStory.secretPhoto.alt} loading="lazy" />
@@ -686,15 +700,23 @@ const wheelBulbs = Array.from({ length: 12 }, (_, i) => {
           <p class="eyebrow">Con todo mi amor</p>
           <h2 id="chapter-10-title">Hay palabras que<br />quiero dejarte <em>por escrito</em></h2>
         </div>
-        <div class="letter-envelope reveal" id="letter-envelope">
+        <div class="letter-envelope is-locked reveal" id="letter-envelope">
           <div class="envelope-flap" aria-hidden="true"></div>
           <div class="envelope-body">
-            <div class="letter-seal" aria-hidden="true">♥</div>
+            <div class="letter-seal" id="letter-seal" aria-hidden="true">🔒</div>
             <p class="envelope-to">Una carta para {loveStory.partnerName}</p>
-            <p class="envelope-hint">Toca para romper el sello</p>
-            <button class="primary-button" id="open-letter" type="button" aria-expanded="false" aria-controls="final-letter">
-              Abrir mi carta
-            </button>
+            <p class="envelope-hint" id="letter-lock-hint">Encuentra los 10 corazones escondidos para desbloquear tu carta.</p>
+            <div class="heart-dots letter-heart-dots" id="letter-heart-dots" aria-hidden="true">
+              {Array.from({ length: heartCount }).map(() => <span class="heart-dot">♥</span>)}
+            </div>
+            <div class="envelope-actions">
+              <button class="primary-button" id="open-letter" type="button" data-locked="true" aria-expanded="false" aria-controls="final-letter">
+                🔒 Faltan 10 corazones
+              </button>
+              <button class="secondary-button" id="find-missing-heart" type="button">
+                Buscar un corazón que falta ›
+              </button>
+            </div>
           </div>
         </div>
         <article class="final-letter" id="final-letter" hidden tabindex="-1">

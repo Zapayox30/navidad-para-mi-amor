@@ -244,13 +244,21 @@ giftButton?.addEventListener("click", () => {
   }, reducedMotion ? 0 : 280);
 });
 
-/* Secret hearts with unique messages & visual dots */
+/* Secret hearts with unique messages, visual dots & love letter unlock */
 const foundHearts = new Set(readStringList("love-story:hearts"));
 const heartButtons = $$<HTMLButtonElement>("[data-secret-heart]");
 const heartDots = $$<HTMLElement>("#heart-dots .heart-dot");
+const letterHeartDots = $$<HTMLElement>("#letter-heart-dots .heart-dot");
 const secretProgress = $("#secret-progress");
 const allHeartsMessage = $<HTMLElement>("#all-hearts-message");
+const goToLetterLink = $<HTMLElement>("#go-to-letter-link");
 const secretPhoto = $<HTMLElement>("#secret-photo");
+const letterEnvelope = $<HTMLElement>("#letter-envelope");
+const letterSeal = $<HTMLElement>("#letter-seal");
+const letterLockHint = $<HTMLElement>("#letter-lock-hint");
+const letterButton = $<HTMLButtonElement>("#open-letter");
+const findMissingHeartBtn = $<HTMLButtonElement>("#find-missing-heart");
+const finalLetter = $<HTMLElement>("#final-letter");
 
 function updateHeartProgress() {
   for (const heart of heartButtons) {
@@ -261,12 +269,42 @@ function updateHeartProgress() {
   heartDots.forEach((dot, idx) => {
     dot.classList.toggle("is-found", idx < foundHearts.size);
   });
+  letterHeartDots.forEach((dot, idx) => {
+    dot.classList.toggle("is-found", idx < foundHearts.size);
+  });
+  const total = heartButtons.length;
+  const remaining = Math.max(0, total - foundHearts.size);
+  const allFound = remaining === 0 && total > 0;
   if (secretProgress) {
-    secretProgress.textContent = `Has encontrado ${foundHearts.size} de ${heartButtons.length}.`;
+    secretProgress.textContent = `Has encontrado ${foundHearts.size} de ${total}.`;
   }
-  if (foundHearts.size >= heartButtons.length && heartButtons.length > 0) {
-    if (allHeartsMessage) allHeartsMessage.hidden = false;
-    if (secretPhoto) secretPhoto.hidden = false;
+  if (allHeartsMessage) allHeartsMessage.hidden = !allFound;
+  if (goToLetterLink) goToLetterLink.hidden = !allFound;
+  if (secretPhoto) secretPhoto.hidden = !allFound;
+
+  letterEnvelope?.classList.toggle("is-locked", !allFound);
+  if (letterSeal) letterSeal.textContent = allFound ? "♥" : "🔒";
+  if (letterLockHint) {
+    letterLockHint.textContent = allFound
+      ? "¡Lo lograste! Toca para romper el sello y leer tu carta ♥"
+      : remaining === 1
+        ? "Te falta solo 1 corazón escondido para desbloquear tu carta ♥"
+        : `Te faltan ${remaining} corazones escondidos para desbloquear tu carta ♥`;
+  }
+  if (letterButton) {
+    if (allFound) {
+      delete letterButton.dataset.locked;
+      letterButton.textContent = "Abrir mi carta ♥";
+    } else {
+      letterButton.dataset.locked = "true";
+      letterButton.textContent =
+        remaining === 1 ? "🔒 Falta 1 corazón" : `🔒 Faltan ${remaining} corazones`;
+    }
+  }
+  if (findMissingHeartBtn) findMissingHeartBtn.hidden = allFound;
+  if (!allFound && finalLetter && letterEnvelope) {
+    finalLetter.hidden = true;
+    letterEnvelope.hidden = false;
   }
 }
 
@@ -274,6 +312,7 @@ heartButtons.forEach((heart, index) => {
   const id = heart.closest(".chapter")?.id || String(index + 1);
   heart.dataset.secretHeart = id;
   heart.addEventListener("click", () => {
+    const prevCount = foundHearts.size;
     const wasNew = !foundHearts.has(id);
     foundHearts.add(id);
     saveStringList("love-story:hearts", foundHearts);
@@ -282,11 +321,28 @@ heartButtons.forEach((heart, index) => {
       const rect = heart.getBoundingClientRect();
       spawnSparkles(rect.left + rect.width / 2, rect.top + rect.height / 2, 10);
     }
+    const nowComplete = prevCount < heartButtons.length && foundHearts.size >= heartButtons.length;
+    if (nowComplete) {
+      playSoftChime();
+      spawnSparkles(window.innerWidth / 2, window.innerHeight * 0.45, 22);
+      announce("¡Encontraste los 10 corazones! Ya desbloqueaste tu carta de amor en el Capítulo 10 ♥", 5500);
+    }
     const message =
       loveStory.heartMessages?.[index] ??
       "Mi sorpresa favorita es seguir construyendo esta historia a tu lado.";
-    showStoryDialog(`Corazón secreto ${index + 1}`, message);
+    showStoryDialog(`Corazón secreto ${index + 1} (${foundHearts.size}/${heartButtons.length})`, message);
   });
+});
+
+findMissingHeartBtn?.addEventListener("click", () => {
+  const missing = heartButtons.find((btn) => !foundHearts.has(btn.dataset.secretHeart ?? ""));
+  if (!missing) return;
+  const chapter = missing.closest(".chapter");
+  chapter?.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
+  heartButtons.forEach((btn) => btn.classList.remove("is-beacon"));
+  missing.classList.add("is-beacon");
+  window.setTimeout(() => missing.classList.remove("is-beacon"), 3800);
+  announce("Aquí hay un corazón escondido ♥", 2800);
 });
 updateHeartProgress();
 
@@ -846,12 +902,24 @@ capsuleButton?.addEventListener("click", () => {
   }
 });
 
-/* Love letter envelope */
-const letterButton = $<HTMLButtonElement>("#open-letter");
-const finalLetter = $<HTMLElement>("#final-letter");
-const letterEnvelope = $<HTMLElement>("#letter-envelope");
+/* Love letter envelope (unlocked only after all 10 hearts) */
 letterButton?.addEventListener("click", () => {
   if (!finalLetter || !letterEnvelope) return;
+  if (letterButton.dataset.locked === "true") {
+    const remaining = Math.max(0, heartButtons.length - foundHearts.size);
+    if (letterSeal && !reducedMotion) {
+      letterSeal.classList.remove("is-shake");
+      void letterSeal.offsetWidth;
+      letterSeal.classList.add("is-shake");
+    }
+    announce(
+      remaining === 1
+        ? "Te falta solo 1 corazón para desbloquear tu carta ♥"
+        : `Te faltan ${remaining} corazones para desbloquear tu carta ♥`,
+      3800,
+    );
+    return;
+  }
   const rect = letterEnvelope.getBoundingClientRect();
   spawnSparkles(rect.left + rect.width / 2, rect.top + rect.height / 2, 16);
   finalLetter.hidden = false;
@@ -1126,6 +1194,32 @@ window.addEventListener("click", onFirstGesture, { capture: true, passive: true 
 window.addEventListener("touchend", onFirstGesture, { capture: true, passive: true });
 window.addEventListener("keydown", onFirstGesture, { capture: true, passive: true });
 tryAutoStartMusic();
+
+/* Festive 1-tap welcome gate so Jingle Bells starts immediately on iPhone 14 */
+const welcomeGate = $<HTMLElement>("#welcome-gate");
+const enterBtn = $<HTMLButtonElement>("#enter-experience");
+if (welcomeGate && !welcomeGate.hidden) {
+  document.body.classList.add("has-welcome-gate");
+  const enterExperience = () => {
+    if (welcomeGate.classList.contains("is-dismissed")) return;
+    userPausedMusic = false;
+    tryAutoStartMusic();
+    if (enterBtn) {
+      const rect = enterBtn.getBoundingClientRect();
+      spawnSparkles(rect.left + rect.width / 2, rect.top + rect.height / 2, 22);
+    }
+    welcomeGate.classList.add("is-dismissed");
+    document.body.classList.remove("has-welcome-gate");
+    window.setTimeout(() => {
+      welcomeGate.hidden = true;
+    }, reducedMotion ? 0 : 560);
+  };
+  enterBtn?.addEventListener("click", (event) => {
+    event.stopPropagation();
+    enterExperience();
+  });
+  welcomeGate.addEventListener("click", enterExperience);
+}
 volumeControl?.addEventListener("input", () => {
   volume = Number(volumeControl.value);
   if (volumeValue) volumeValue.textContent = `${Math.round(volume * 100)}%`;

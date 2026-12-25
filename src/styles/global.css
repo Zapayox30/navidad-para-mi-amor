@@ -118,6 +118,78 @@ button:disabled {
 }
 
 /* Snowfall ambient layer */
+body.has-welcome-gate {
+  overflow: hidden;
+}
+
+.welcome-gate {
+  position: fixed;
+  z-index: 80;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: calc(1.5rem + var(--safe-top)) max(1.25rem, var(--safe-right)) calc(1.5rem + var(--safe-bottom)) max(1.25rem, var(--safe-left));
+  background:
+    radial-gradient(ellipse at 50% 34%, rgba(228, 193, 132, 0.24), transparent 56%),
+    radial-gradient(ellipse at 50% 80%, rgba(124, 31, 51, 0.42), transparent 64%),
+    rgba(15, 11, 13, 0.96);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  transition: opacity 0.55s ease, transform 0.55s ease;
+}
+
+.welcome-gate.is-dismissed {
+  opacity: 0;
+  transform: scale(1.03);
+  pointer-events: none;
+}
+
+.welcome-card {
+  width: min(100%, 22.5rem);
+  padding: 2.3rem 1.65rem 2.1rem;
+  border: 1px solid rgba(248, 227, 183, 0.45);
+  border-radius: 1.5rem;
+  background: linear-gradient(155deg, rgba(42, 23, 29, 0.92), rgba(18, 13, 16, 0.96));
+  box-shadow: 0 1.8rem 4.2rem rgba(0, 0, 0, 0.72), 0 0 40px rgba(228, 193, 132, 0.14);
+  text-align: center;
+}
+
+.welcome-star {
+  display: inline-grid;
+  width: 3.4rem;
+  height: 3.4rem;
+  place-items: center;
+  margin-bottom: 0.9rem;
+  border: 1px solid rgba(248, 227, 183, 0.52);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(248, 227, 183, 0.26), transparent 72%);
+  color: var(--gold-light);
+  font-size: 1.55rem;
+  animation: twinkle 2.4s ease-in-out infinite;
+}
+
+.welcome-card h2 {
+  margin: 0.25rem 0 0.75rem;
+  font-size: clamp(2.25rem, 9.5vw, 3rem);
+  line-height: 1.02;
+  color: var(--cream);
+}
+
+.welcome-copy {
+  margin: 0 auto 1.45rem;
+  max-width: 18rem;
+  color: var(--muted);
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+
+.welcome-btn {
+  width: 100%;
+  min-height: 3.15rem;
+  font-size: 0.92rem;
+  animation: hint-pulse 2.2s ease-in-out infinite;
+}
+
 .ambient {
   position: fixed;
   z-index: 2;
@@ -367,6 +439,25 @@ html.has-reveal .reveal.is-visible {
 
 .secret-heart:not(.is-found) {
   animation: heart-shimmer 3.4s ease-in-out infinite;
+}
+
+.secret-heart.is-beacon {
+  position: relative;
+  border-color: #fff6d9;
+  background: rgba(184, 75, 97, 0.48);
+  color: #fff6d9;
+  animation: heart-beacon 0.9s ease-in-out 4;
+}
+
+@keyframes heart-beacon {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(248, 227, 183, 0.85), 0 0 18px rgba(248, 227, 183, 0.6);
+  }
+  50% {
+    transform: scale(1.26);
+    box-shadow: 0 0 0 14px rgba(248, 227, 183, 0), 0 0 28px rgba(248, 227, 183, 0.95);
+  }
 }
 
 .secret-heart:active {
@@ -2182,6 +2273,10 @@ h1 em {
   line-height: 1.35;
 }
 
+.unlock-letter-link {
+  margin-top: 0.9rem;
+}
+
 .secret-photo {
   max-width: 16rem;
   margin: 1.2rem auto 0;
@@ -2243,9 +2338,29 @@ h1 em {
 }
 
 .envelope-hint {
-  margin: 0 0 1.2rem;
+  margin: 0 0 0.9rem;
   color: var(--muted-soft);
-  font-size: 0.84rem;
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+
+.letter-heart-dots {
+  margin: 0.35rem auto 1.15rem;
+}
+
+.envelope-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.letter-envelope.is-locked .letter-seal {
+  border-color: rgba(248, 227, 183, 0.72);
+  background: radial-gradient(circle at 35% 30%, #8e3046 0%, #531726 70%, #2d0d15 100%);
+}
+
+.letter-seal.is-shake {
+  animation: seal-shake 0.45s ease both;
 }
 
 .final-letter {
