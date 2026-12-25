@@ -11,6 +11,16 @@ export type Memory = Photo & {
   audioSrc: string | null;
 };
 
+export type RoulettePrize = {
+  id: string;
+  code: string;
+  wheelLines: [string, string?];
+  icon: string;
+  title: string;
+  description: string;
+  color: string;
+};
+
 export type LoveStoryConfig = {
   title: string;
   partnerName: string;
@@ -31,6 +41,7 @@ export type LoveStoryConfig = {
   }[];
   dreams: { id: string; title: string; message: string; x: number; y: number }[];
   vouchers: { code: string; title: string; description: string }[];
+  roulettePrizes: RoulettePrize[];
   datePlans: string[];
   reflections: string[];
   letter: { paragraphs: string[]; signoff: string };
@@ -135,6 +146,62 @@ export const loveStory: LoveStoryConfig = {
     { code: "REG-07", title: "Un masaje relajante", description: "Un momento tranquilo para descansar y desconectar." },
     { code: "REG-08", title: "Una tarde sin teléfonos", description: "Tiempo presente, conversaciones y nada que nos apure." },
     { code: "REG-09", title: "Un abrazo cuando lo necesites", description: "Canjeable cuando quieras: aquí estoy para ti." },
+  ],
+  roulettePrizes: [
+    {
+      id: "cita-sorpresa",
+      code: "REG-01",
+      wheelLines: ["Cita", "sorpresa"],
+      icon: "✦",
+      title: "Cita sorpresa",
+      description: "Una cita donde tú quieras: eliges el lugar y yo preparo la sorpresa.",
+      color: "#7c1f33",
+    },
+    {
+      id: "jacuzzi",
+      code: "REG-02",
+      wheelLines: ["Jacuzzi", "para dos"],
+      icon: "♥",
+      title: "Jacuzzi para los dos",
+      description: "Jacuzzi para los dos y un final feliz, si a ambos nos apetece.",
+      color: "#184637",
+    },
+    {
+      id: "cine",
+      code: "REG-03",
+      wheelLines: ["Noche", "de cine"],
+      icon: "★",
+      title: "Noche de películas",
+      description: "Cine: puedes elegir cualquier película; yo llevo las palomitas.",
+      color: "#996f34",
+    },
+    {
+      id: "manta",
+      code: "REG-04",
+      wheelLines: ["Manta y", "antojos"],
+      icon: "❄",
+      title: "Manta y tus antojos",
+      description: "Noche de manta, abrazos y tus antojos favoritos.",
+      color: "#521d32",
+    },
+    {
+      id: "cena",
+      code: "REG-05",
+      wheelLines: ["Cena", "romántica"],
+      icon: "✧",
+      title: "Cena romántica",
+      description: "Una cena rica y especial, con todo el tiempo solo para nosotros.",
+      color: "#14372c",
+    },
+    {
+      id: "masaje",
+      code: "REG-06",
+      wheelLines: ["Masaje", "y mimos"],
+      icon: "✿",
+      title: "Masaje relajante",
+      description: "Un masaje relajante y un día entero para consentirte como mereces.",
+      color: "#6b2236",
+    },
   ],
   datePlans: [
     "Una cita donde tú quieras: eliges el lugar y yo preparo la sorpresa.",

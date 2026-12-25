@@ -84,25 +84,22 @@ function saveValue(key: string, value: string) {
   }
 }
 
-const modalScrollPositions = new WeakMap<HTMLDialogElement, number>();
+function openOverlay(overlay: HTMLElement | null) {
+  if (!overlay) return;
+  overlay.hidden = false;
+}
 
-function openModalPreservingScroll(dialog: HTMLDialogElement) {
-  const savedY = window.scrollY;
-  modalScrollPositions.set(dialog, savedY);
-  if (!dialog.open) dialog.showModal();
-  dialog.focus({ preventScroll: true });
-  window.requestAnimationFrame(() => {
-    if (Math.abs(window.scrollY - savedY) > 2) {
-      window.scrollTo({ top: savedY, behavior: "instant" });
-    }
-  });
+function closeOverlay(overlay: HTMLElement | null) {
+  if (!overlay) return;
+  overlay.hidden = true;
+  $<HTMLAudioElement>("#dialog-audio", overlay)?.pause();
 }
 
 function showStoryDialog(title: string, message: string, imageSource?: string, audioSource?: string) {
-  const dialog = $("#story-dialog", document) as HTMLDialogElement | null;
+  const overlay = $<HTMLElement>("#story-dialog");
   const heading = $("#dialog-title");
   const content = $("#dialog-message");
-  if (!dialog || !heading || !content) return;
+  if (!overlay || !heading || !content) return;
   heading.textContent = title;
   content.textContent = message;
   const image = $<HTMLImageElement>("#dialog-image");
@@ -118,7 +115,7 @@ function showStoryDialog(title: string, message: string, imageSource?: string, a
     if (audioSource) audio.src = audioSource;
     else audio.removeAttribute("src");
   }
-  openModalPreservingScroll(dialog);
+  openOverlay(overlay);
 }
 
 /* Scroll reveal */
@@ -228,6 +225,9 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
     for (const menu of detailsMenus) {
       if (menu.open) menu.open = false;
+    }
+    for (const overlay of $$<HTMLElement>(".modal-overlay:not([hidden])")) {
+      closeOverlay(overlay);
     }
   }
 });
@@ -485,10 +485,9 @@ function setupCarouselDots(containerSelector: string, dotsSelector: string, coun
 }
 
 setupCarouselDots("#photo-gallery", "#album-dots");
-setupCarouselDots("#voucher-gallery", "#voucher-dots", "#voucher-counter");
 
 /* Photo lightbox */
-const photoViewer = $("#photo-viewer") as HTMLDialogElement | null;
+const photoViewer = $<HTMLElement>("#photo-viewer");
 const viewerImage = $("#viewer-image") as HTMLImageElement | null;
 const viewerCaption = $("#viewer-caption");
 const viewerCount = $("#viewer-count");
@@ -508,7 +507,7 @@ function showPhoto(index: number) {
 $$<HTMLButtonElement>("[data-photo-index]").forEach((button) => {
   button.addEventListener("click", () => {
     showPhoto(Number(button.dataset.photoIndex) || 0);
-    if (photoViewer) openModalPreservingScroll(photoViewer);
+    openOverlay(photoViewer);
   });
 });
 $("#previous-photo")?.addEventListener("click", () => showPhoto(activePhoto - 1));
@@ -533,183 +532,207 @@ photoViewer?.addEventListener(
 );
 
 document.addEventListener("keydown", (event) => {
-  if (!photoViewer?.open) return;
+  if (!photoViewer || photoViewer.hidden) return;
   if (event.key === "ArrowRight") showPhoto(activePhoto + 1);
   if (event.key === "ArrowLeft") showPhoto(activePhoto - 1);
 });
 
-/* Shared dialog close & backdrop click */
-$$<HTMLDialogElement>("dialog").forEach((dialog) => {
-  $$<HTMLButtonElement>("[data-close-dialog]", dialog).forEach((button) =>
-    button.addEventListener("click", () => dialog.close()),
+/* Shared overlay close (buttons & backdrop) */
+$$<HTMLElement>(".modal-overlay").forEach((overlay) => {
+  $$<HTMLElement>("[data-close-dialog]", overlay).forEach((el) =>
+    el.addEventListener("click", () => closeOverlay(overlay)),
   );
-  dialog.addEventListener("click", (event) => {
-    if (event.target === dialog) dialog.close();
-  });
-  dialog.addEventListener("close", () => {
-    $<HTMLAudioElement>("#dialog-audio", dialog)?.pause();
-    const savedY = modalScrollPositions.get(dialog);
-    if (savedY !== undefined) {
-      if (Math.abs(window.scrollY - savedY) > 2) {
-        window.scrollTo({ top: savedY, behavior: "instant" });
-      }
-      window.requestAnimationFrame(() => {
-        if (Math.abs(window.scrollY - savedY) > 2) {
-          window.scrollTo({ top: savedY, behavior: "instant" });
-        }
-      });
-    }
-  });
 });
 
-/* Vouchers & polished PNG export */
+/* Prize Roulette + Redeemable/Downloadable Keepsake Voucher */
 const savedVouchers = new Set(readStringList("love-story:vouchers"));
-for (const voucher of loveStory.vouchers) {
-  const card = $<HTMLElement>(`[data-voucher="${voucher.code}"]`);
-  const status = $(`[data-voucher-status="${voucher.code}"]`);
-  const redeemButton = $<HTMLButtonElement>(`[data-redeem="${voucher.code}"]`);
-  const updateVoucher = () => {
-    const redeemed = savedVouchers.has(voucher.code);
-    card?.classList.toggle("is-redeemed", redeemed);
-    if (status) status.textContent = redeemed ? "Canjeado ♥" : "";
-    if (redeemButton) redeemButton.textContent = redeemed ? "Deshacer canje" : "Canjear vale";
-  };
-  redeemButton?.addEventListener("click", () => {
-    const nowRedeemed = !savedVouchers.has(voucher.code);
-    if (nowRedeemed) savedVouchers.add(voucher.code);
-    else savedVouchers.delete(voucher.code);
-    saveStringList("love-story:vouchers", savedVouchers);
-    updateVoucher();
-    if (nowRedeemed) {
-      const rect = redeemButton.getBoundingClientRect();
-      spawnSparkles(rect.left + rect.width / 2, rect.top + rect.height / 2, 12);
-      announce(`¡Vale "${voucher.title}" canjeado! ♥`);
-    }
-  });
-  $<HTMLButtonElement>(`[data-save-voucher="${voucher.code}"]`)?.addEventListener("click", () => {
-    const canvas = document.createElement("canvas");
-    canvas.width = 1080;
-    canvas.height = 680;
-    const context = canvas.getContext("2d");
-    if (!context) {
-      announce("No se pudo crear la imagen de este vale.");
-      return;
-    }
-    const bg = context.createLinearGradient(0, 0, canvas.width, canvas.height);
-    bg.addColorStop(0, "#fdf6ec");
-    bg.addColorStop(1, "#efe0c7");
-    context.fillStyle = bg;
-    context.fillRect(0, 0, canvas.width, canvas.height);
-
-    // Outer solid champagne border
-    context.strokeStyle = "#c9a05c";
-    context.lineWidth = 4;
-    context.strokeRect(30, 30, canvas.width - 60, canvas.height - 60);
-
-    // Inner dashed gold ticket border
-    context.strokeStyle = "#e4c184";
-    context.lineWidth = 2.5;
-    context.setLineDash([12, 8]);
-    context.strokeRect(48, 48, canvas.width - 96, canvas.height - 96);
-    context.setLineDash([]);
-
-    // Top ornament & header
-    context.fillStyle = "#8a293f";
-    context.textAlign = "center";
-    context.font = "600 22px sans-serif";
-    context.fillText("✦   UN REGALO PARA TI   ✦", canvas.width / 2, 128);
-
-    // Divider line
-    context.strokeStyle = "rgba(201, 160, 92, 0.55)";
-    context.lineWidth = 1.5;
-    context.beginPath();
-    context.moveTo(310, 158);
-    context.lineTo(canvas.width - 310, 158);
-    context.stroke();
-
-    // Title
-    context.fillStyle = "#3a1e24";
-    context.font = "500 58px Georgia, serif";
-    context.fillText(voucher.title, canvas.width / 2, 265, 880);
-
-    // Wrapped description
-    context.fillStyle = "#52433a";
-    context.font = "400 28px Georgia, serif";
-    const words = voucher.description.split(/\s+/);
-    const lines: string[] = [];
-    let line = "";
-    for (const word of words) {
-      const candidate = line ? `${line} ${word}` : word;
-      if (context.measureText(candidate).width > 780 && line) {
-        lines.push(line);
-        line = word;
-      } else line = candidate;
-    }
-    if (line) lines.push(line);
-    lines.slice(0, 3).forEach((text, index) => context.fillText(text, canvas.width / 2, 355 + index * 46));
-
-    // Bottom code & signature
-    context.fillStyle = "#8a293f";
-    context.font = "600 22px sans-serif";
-    context.fillText(voucher.code, canvas.width / 2, 535);
-    context.fillStyle = "#8f6f41";
-    context.font = "italic 24px Georgia, serif";
-    context.fillText("Canjeable cuando tú quieras · ♥", canvas.width / 2, 582);
-
-    canvas.toBlob((blob) => {
-      if (!blob) {
-        announce("No se pudo guardar la imagen del vale.");
-        return;
-      }
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `${voucher.code.toLowerCase()}.png`;
-      link.click();
-      announce("Imagen del vale lista para guardar.");
-      window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
-    }, "image/png");
-  });
-  updateVoucher();
-}
-
-/* Date roulette with non-repeating picks & sparkles */
-const dateWheel = $<HTMLElement>("#date-wheel");
-const dateResult = $("#date-result");
+const dateWheel = $<SVGSVGElement>("#date-wheel");
 const spinButton = $<HTMLButtonElement>("#spin-date");
+const wonCard = $<HTMLElement>("#won-voucher-card");
+const wonCode = $<HTMLElement>("#won-voucher-code");
+const wonTitle = $<HTMLElement>("#date-result-title");
+const wonDesc = $<HTMLElement>("#date-result");
+const wonActions = $<HTMLElement>("#won-voucher-actions");
+const wonStatus = $<HTMLElement>("#won-voucher-status");
+const redeemWonBtn = $<HTMLButtonElement>("#redeem-won-voucher");
+const saveWonBtn = $<HTMLButtonElement>("#save-won-voucher");
+const redeemedTray = $<HTMLElement>("#redeemed-tray");
+const redeemedList = $<HTMLElement>("#redeemed-list");
+
+const roulettePrizes = loveStory.roulettePrizes;
+let currentPrize: (typeof roulettePrizes)[number] | null = null;
 let lastPlanIndex = -1;
 let wheelAngle = 0;
 
+function renderRedeemedTray() {
+  if (!redeemedTray || !redeemedList) return;
+  const redeemed = roulettePrizes.filter((p) => savedVouchers.has(p.code));
+  redeemedTray.hidden = redeemed.length === 0;
+  redeemedList.innerHTML = "";
+  for (const prize of redeemed) {
+    const pill = document.createElement("span");
+    pill.className = "redeemed-pill";
+    pill.textContent = `${prize.icon} ${prize.title}`;
+    redeemedList.append(pill);
+  }
+}
+
+function updateWonVoucherState() {
+  if (!currentPrize) return;
+  const redeemed = savedVouchers.has(currentPrize.code);
+  wonCard?.classList.toggle("is-redeemed", redeemed);
+  if (wonStatus) wonStatus.textContent = redeemed ? "Canjeado ♥" : "";
+  if (redeemWonBtn) redeemWonBtn.textContent = redeemed ? "Deshacer canje" : "Canjear vale";
+}
+
+function exportPrizePng(prize: (typeof roulettePrizes)[number]) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1080;
+  canvas.height = 680;
+  const context = canvas.getContext("2d");
+  if (!context) {
+    announce("No se pudo crear la imagen de este vale.");
+    return;
+  }
+  const bg = context.createLinearGradient(0, 0, canvas.width, canvas.height);
+  bg.addColorStop(0, "#fdf6ec");
+  bg.addColorStop(1, "#efe0c7");
+  context.fillStyle = bg;
+  context.fillRect(0, 0, canvas.width, canvas.height);
+
+  context.strokeStyle = "#c9a05c";
+  context.lineWidth = 4;
+  context.strokeRect(30, 30, canvas.width - 60, canvas.height - 60);
+
+  context.strokeStyle = "#e4c184";
+  context.lineWidth = 2.5;
+  context.setLineDash([12, 8]);
+  context.strokeRect(48, 48, canvas.width - 96, canvas.height - 96);
+  context.setLineDash([]);
+
+  context.fillStyle = "#8a293f";
+  context.textAlign = "center";
+  context.font = "600 22px sans-serif";
+  context.fillText("✦   PREMIO DE LA RULETA   ✦", canvas.width / 2, 128);
+
+  context.strokeStyle = "rgba(201, 160, 92, 0.55)";
+  context.lineWidth = 1.5;
+  context.beginPath();
+  context.moveTo(310, 158);
+  context.lineTo(canvas.width - 310, 158);
+  context.stroke();
+
+  context.fillStyle = "#3a1e24";
+  context.font = "500 58px Georgia, serif";
+  context.fillText(prize.title, canvas.width / 2, 265, 880);
+
+  context.fillStyle = "#52433a";
+  context.font = "400 28px Georgia, serif";
+  const words = prize.description.split(/\s+/);
+  const lines: string[] = [];
+  let line = "";
+  for (const word of words) {
+    const candidate = line ? `${line} ${word}` : word;
+    if (context.measureText(candidate).width > 780 && line) {
+      lines.push(line);
+      line = word;
+    } else line = candidate;
+  }
+  if (line) lines.push(line);
+  lines.slice(0, 3).forEach((text, index) => context.fillText(text, canvas.width / 2, 355 + index * 46));
+
+  context.fillStyle = "#8a293f";
+  context.font = "600 22px sans-serif";
+  context.fillText(prize.code, canvas.width / 2, 535);
+  context.fillStyle = "#8f6f41";
+  context.font = "italic 24px Georgia, serif";
+  context.fillText("Canjeable cuando tú quieras · ♥", canvas.width / 2, 582);
+
+  canvas.toBlob((blob) => {
+    if (!blob) {
+      announce("No se pudo guardar la imagen del vale.");
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${prize.code.toLowerCase()}.png`;
+    link.click();
+    announce("Imagen del vale lista para guardar.");
+    window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  }, "image/png");
+}
+
+redeemWonBtn?.addEventListener("click", () => {
+  if (!currentPrize) return;
+  const nowRedeemed = !savedVouchers.has(currentPrize.code);
+  if (nowRedeemed) savedVouchers.add(currentPrize.code);
+  else savedVouchers.delete(currentPrize.code);
+  saveStringList("love-story:vouchers", savedVouchers);
+  updateWonVoucherState();
+  renderRedeemedTray();
+  if (nowRedeemed) {
+    const rect = redeemWonBtn.getBoundingClientRect();
+    spawnSparkles(rect.left + rect.width / 2, rect.top + rect.height / 2, 12);
+    announce(`¡Vale "${currentPrize.title}" canjeado! ♥`);
+  }
+});
+
+saveWonBtn?.addEventListener("click", () => {
+  if (currentPrize) exportPrizePng(currentPrize);
+});
+
 spinButton?.addEventListener("click", () => {
-  const plans = loveStory.datePlans;
-  if (plans.length === 0 || !dateResult) return;
-  let nextIndex = Math.floor(Math.random() * plans.length);
-  if (plans.length > 1 && nextIndex === lastPlanIndex) {
-    nextIndex = (nextIndex + 1 + Math.floor(Math.random() * (plans.length - 1))) % plans.length;
+  if (roulettePrizes.length === 0 || !wonTitle || !wonDesc) return;
+  let nextIndex = Math.floor(Math.random() * roulettePrizes.length);
+  if (roulettePrizes.length > 1 && nextIndex === lastPlanIndex) {
+    nextIndex = (nextIndex + 1 + Math.floor(Math.random() * (roulettePrizes.length - 1))) % roulettePrizes.length;
   }
   lastPlanIndex = nextIndex;
-  const plan = plans[nextIndex];
-  if (!plan) return;
+  const prize = roulettePrizes[nextIndex];
+  if (!prize) return;
 
   spinButton.disabled = true;
-  spinButton.textContent = "Eligiendo nuestro plan…";
-  dateResult.textContent = "Girando…";
-  wheelAngle += 1440 + Math.floor(Math.random() * 360);
+  spinButton.textContent = "Girando…";
+  if (wonCode) wonCode.textContent = "•••";
+  wonTitle.textContent = "Eligiendo tu premio…";
+  wonDesc.textContent = "Un segundo…";
+  if (wonActions) wonActions.hidden = true;
+  if (wonStatus) wonStatus.textContent = "";
+  wonCard?.classList.remove("is-redeemed");
+
+  const sliceDeg = 360 / roulettePrizes.length;
+  const currentMod = ((wheelAngle % 360) + 360) % 360;
+  const jitter = (Math.random() - 0.5) * (sliceDeg * 0.42);
+  const desiredMod = (((360 - (nextIndex * sliceDeg + sliceDeg / 2) + jitter) % 360) + 360) % 360;
+  const delta = (desiredMod - currentMod + 360) % 360;
+  wheelAngle += 1800 + delta;
+
   if (dateWheel) {
     dateWheel.style.transform = `rotate(${wheelAngle}deg)`;
   }
+
   const reveal = () => {
-    dateResult.textContent = plan;
+    currentPrize = prize;
+    if (wonCode) wonCode.textContent = prize.code;
+    wonTitle.textContent = `${prize.icon} ${prize.title}`;
+    wonDesc.textContent = prize.description;
+    if (wonActions) wonActions.hidden = false;
+    updateWonVoucherState();
+    popInlineCard(wonCard);
     spinButton.disabled = false;
     spinButton.textContent = "Girar de nuevo";
+    playSoftChime();
     if (dateWheel) {
       const rect = dateWheel.getBoundingClientRect();
-      spawnSparkles(rect.left + rect.width / 2, rect.top + rect.height / 2, 14);
+      spawnSparkles(rect.left + rect.width / 2, rect.top + rect.height / 2, 16);
     }
   };
   if (reducedMotion) reveal();
-  else window.setTimeout(reveal, 2250);
+  else window.setTimeout(reveal, 4250);
 });
+
+renderRedeemedTray();
 
 /* 2027 Time Capsule 4-unit countdown */
 const capsuleEnvelope = $<HTMLElement>("#capsule-envelope");
