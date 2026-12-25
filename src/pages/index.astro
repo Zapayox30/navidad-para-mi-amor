@@ -20,6 +20,10 @@ const coverPhoto = loveStory.photos[0]!;
 const endingPhoto = loveStory.photos[1] ?? coverPhoto;
 const capsuleDate = new Intl.DateTimeFormat("es", { dateStyle: "long", timeZone: "UTC" })
   .format(new Date(`${loveStory.capsule.opensAt.slice(0, 10)}T00:00:00Z`));
+const relationshipStartLabel = loveStory.relationshipStart
+  ? new Intl.DateTimeFormat("es", { dateStyle: "long", timeZone: "UTC" })
+      .format(new Date(`${loveStory.relationshipStart}T00:00:00Z`))
+  : null;
 const heartCount = 10;
 const coverPos = coverPhoto.objectPosition ?? "center 18%";
 const endingPos = endingPhoto.objectPosition ?? "66% 32%";
@@ -242,6 +246,9 @@ const wheelBulbs = Array.from({ length: 12 }, (_, i) => {
           <p>De todos los segundos que he vivido, mis favoritos son aquellos que he compartido contigo.</p>
         </div>
         <p class="counter-hint" id="counter-hint" aria-live="polite"></p>
+        {relationshipStartLabel && (
+          <p class="since-pill reveal">Desde el {relationshipStartLabel} ♥</p>
+        )}
         <div class="counter-timeless reveal" id="counter-timeless" hidden={Boolean(loveStory.relationshipStart)}>
           <span class="timeless-symbol" aria-hidden="true">∞</span>
           <h3>Cada instante contigo</h3>
@@ -464,7 +471,7 @@ const wheelBulbs = Array.from({ length: 12 }, (_, i) => {
               id="date-wheel"
               viewBox="0 0 360 360"
               role="img"
-              aria-label="Ruleta de premios: cita sorpresa, jacuzzi para dos, noche de cine, manta y antojos, cena romántica y masaje y mimos"
+              aria-label="Ruleta de premios: jacuzzi con final feliz, cita en el restaurante que quieras y noche de cine la película que quieras"
             >
               <defs>
                 <radialGradient id="wheel-rim-grad" cx="50%" cy="50%" r="50%">
@@ -489,11 +496,10 @@ const wheelBulbs = Array.from({ length: 12 }, (_, i) => {
                     stroke-width="2"
                   />
                   <g transform={`rotate(${slice.midDeg} 180 180)`}>
-                    <text class="wheel-slice-icon" x="180" y="60" text-anchor="middle">{slice.icon}</text>
-                    <text class="wheel-slice-text" x="180" y="84" text-anchor="middle">{slice.wheelLines[0]}</text>
-                    {slice.wheelLines[1] && (
-                      <text class="wheel-slice-text" x="180" y="103" text-anchor="middle">{slice.wheelLines[1]}</text>
-                    )}
+                    <text class="wheel-slice-icon" x="180" y="62" text-anchor="middle">{slice.icon}</text>
+                    {slice.wheelLines.map((line, lineIdx) => (
+                      <text class="wheel-slice-text" x="180" y={86 + lineIdx * 20} text-anchor="middle">{line}</text>
+                    ))}
                   </g>
                 </g>
               ))}
