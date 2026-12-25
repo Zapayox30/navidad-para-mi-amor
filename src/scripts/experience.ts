@@ -290,29 +290,32 @@ heartButtons.forEach((heart, index) => {
 });
 updateHeartProgress();
 
-/* Christmas tree interactive ornaments (inline reveal, zero scroll jump) */
+/* Christmas tree interactive ornaments (inline reveal + Next button, zero scroll jump) */
 const treeLayer = $("#tree-ornaments");
 const treeStar = $<SVGGElement>("#tree-star");
 const treeMeterFill = $<HTMLElement>("#tree-meter-fill");
 const treeReasonCard = $<HTMLElement>("#tree-reason-card");
+const treeReasonStep = $<HTMLElement>("#tree-reason-step");
 const treeReasonIcon = $<HTMLElement>("#tree-reason-icon");
 const treeReasonTitle = $<HTMLElement>("#tree-reason-title");
 const treeReasonMessage = $<HTMLElement>("#tree-reason-message");
 const treeReasonImage = $<HTMLImageElement>("#tree-reason-image");
 const treeReasonAudio = $<HTMLAudioElement>("#tree-reason-audio");
+const treeNextBtn = $<HTMLButtonElement>("#tree-next-btn");
 const foundOrnaments = new Set(readStringList("love-story:ornaments"));
 const treeProgress = $("#tree-progress");
 const treeComplete = $<HTMLElement>("#tree-complete");
 const ornamentButtons: HTMLButtonElement[] = [];
+let activeOrnamentIndex = -1;
 const treeRows = [
   [50],
-  [41, 59],
-  [33, 50, 67],
-  [32, 50, 68],
-  [26, 50, 74],
+  [38, 62],
+  [30, 50, 70],
+  [25, 42, 58, 75],
+  [35, 65],
 ];
 const treePositions = treeRows.flatMap((row, rowIndex) =>
-  row.map((x) => ({ x, y: [24, 36, 48, 61, 74][rowIndex] })),
+  row.map((x) => ({ x, y: [24, 36, 48, 60, 72][rowIndex] })),
 );
 
 function popInlineCard(card: HTMLElement | null) {
@@ -333,6 +336,49 @@ function updateTreeProgress() {
   treeStar?.classList.toggle("is-lit", complete);
 }
 
+function selectOrnament(index: number) {
+  const reason = loveStory.reasons[index];
+  const ornament = ornamentButtons[index];
+  if (!reason || !ornament) return;
+  activeOrnamentIndex = index;
+  playSoftChime();
+  const prevCount = foundOrnaments.size;
+  const wasNew = !foundOrnaments.has(reason.id);
+  foundOrnaments.add(reason.id);
+  ornamentButtons.forEach((btn) => btn.classList.toggle("is-active", btn === ornament));
+  ornament.classList.add("is-found");
+  ornament.setAttribute("aria-pressed", "true");
+  saveStringList("love-story:ornaments", foundOrnaments);
+  updateTreeProgress();
+  if (treeReasonStep) treeReasonStep.textContent = `Luz ${index + 1} de ${loveStory.reasons.length}`;
+  if (treeReasonIcon) treeReasonIcon.textContent = reason.icon;
+  if (treeReasonTitle) treeReasonTitle.textContent = reason.title;
+  if (treeReasonMessage) treeReasonMessage.textContent = reason.message;
+  if (treeReasonImage) {
+    treeReasonImage.hidden = !reason.image;
+    if (reason.image) treeReasonImage.src = reason.image;
+    else treeReasonImage.removeAttribute("src");
+  }
+  if (treeReasonAudio) {
+    treeReasonAudio.pause();
+    treeReasonAudio.hidden = !reason.audioSrc;
+    if (reason.audioSrc) treeReasonAudio.src = reason.audioSrc;
+    else treeReasonAudio.removeAttribute("src");
+  }
+  popInlineCard(treeReasonCard);
+  if (wasNew) {
+    const rect = ornament.getBoundingClientRect();
+    spawnSparkles(rect.left + rect.width / 2, rect.top + rect.height / 2, 8);
+  }
+  if (prevCount < loveStory.reasons.length && foundOrnaments.size === loveStory.reasons.length) {
+    if (treeStar) {
+      const starRect = treeStar.getBoundingClientRect();
+      spawnSparkles(starRect.left + starRect.width / 2, starRect.top + starRect.height / 2, 22);
+    }
+    announce("✨ ¡Iluminaste todo nuestro árbol de Navidad!");
+  }
+}
+
 loveStory.reasons.forEach((reason, index) => {
   const position = treePositions[index];
   if (!treeLayer || !position) return;
@@ -345,49 +391,31 @@ loveStory.reasons.forEach((reason, index) => {
   ornament.setAttribute("aria-label", `Descubrir adorno: ${reason.title}`);
   ornament.setAttribute("aria-pressed", String(foundOrnaments.has(reason.id)));
   ornament.classList.toggle("is-found", foundOrnaments.has(reason.id));
-  ornament.addEventListener("click", () => {
-    playSoftChime();
-    const wasNew = !foundOrnaments.has(reason.id);
-    foundOrnaments.add(reason.id);
-    ornamentButtons.forEach((btn) => btn.classList.toggle("is-active", btn === ornament));
-    ornament.classList.add("is-found");
-    ornament.setAttribute("aria-pressed", "true");
-    saveStringList("love-story:ornaments", foundOrnaments);
-    updateTreeProgress();
-    if (treeReasonIcon) treeReasonIcon.textContent = reason.icon;
-    if (treeReasonTitle) treeReasonTitle.textContent = reason.title;
-    if (treeReasonMessage) treeReasonMessage.textContent = reason.message;
-    if (treeReasonImage) {
-      treeReasonImage.hidden = !reason.image;
-      if (reason.image) treeReasonImage.src = reason.image;
-      else treeReasonImage.removeAttribute("src");
-    }
-    if (treeReasonAudio) {
-      treeReasonAudio.pause();
-      treeReasonAudio.hidden = !reason.audioSrc;
-      if (reason.audioSrc) treeReasonAudio.src = reason.audioSrc;
-      else treeReasonAudio.removeAttribute("src");
-    }
-    popInlineCard(treeReasonCard);
-    if (wasNew) {
-      const rect = ornament.getBoundingClientRect();
-      spawnSparkles(rect.left + rect.width / 2, rect.top + rect.height / 2, 8);
-    }
-  });
+  ornament.addEventListener("click", () => selectOrnament(index));
   ornamentButtons.push(ornament);
   treeLayer.append(ornament);
 });
+treeNextBtn?.addEventListener("click", () => {
+  const total = loveStory.reasons.length;
+  if (total === 0) return;
+  const nextUndiscovered = loveStory.reasons.findIndex((r) => !foundOrnaments.has(r.id));
+  const nextIdx = nextUndiscovered !== -1 ? nextUndiscovered : (activeOrnamentIndex + 1) % total;
+  selectOrnament(nextIdx);
+});
 updateTreeProgress();
 
-/* Constellation dreams (inline reveal, zero scroll jump) */
+/* Constellation dreams (inline reveal + Next button, zero scroll jump) */
 const foundDreams = new Set(readStringList("love-story:dreams"));
 const starMap = $("#star-map");
 const starProgress = $("#star-progress");
 const dreamRevealCard = $<HTMLElement>("#dream-reveal-card");
+const dreamRevealStep = $<HTMLElement>("#dream-reveal-step");
 const dreamRevealTitle = $<HTMLElement>("#dream-reveal-title");
 const dreamRevealMessage = $<HTMLElement>("#dream-reveal-message");
+const dreamNextBtn = $<HTMLButtonElement>("#dream-next-btn");
 const constellationLabel = $<HTMLElement>("#constellation-label");
 const dreamButtons = $$<HTMLButtonElement>("[data-dream]");
+let activeDreamIndex = -1;
 
 function updateDreamProgress() {
   if (starProgress) {
@@ -398,29 +426,52 @@ function updateDreamProgress() {
   if (constellationLabel) constellationLabel.hidden = !complete;
 }
 
-for (const button of dreamButtons) {
+function selectDream(index: number) {
+  const button = dreamButtons[index];
+  if (!button) return;
   const dream = loveStory.dreams.find((item) => item.id === button.dataset.dream);
-  if (!dream) continue;
+  if (!dream) return;
+  activeDreamIndex = index;
+  playSoftChime();
+  const prevCount = foundDreams.size;
+  const wasNew = !foundDreams.has(dream.id);
+  foundDreams.add(dream.id);
+  dreamButtons.forEach((btn) => btn.classList.toggle("is-active", btn === button));
+  button.classList.add("is-found");
+  button.setAttribute("aria-pressed", "true");
+  saveStringList("love-story:dreams", foundDreams);
+  updateDreamProgress();
+  if (dreamRevealStep) dreamRevealStep.textContent = `Estrella ${index + 1} de ${dreamButtons.length}`;
+  if (dreamRevealTitle) dreamRevealTitle.textContent = dream.title;
+  if (dreamRevealMessage) dreamRevealMessage.textContent = dream.message;
+  popInlineCard(dreamRevealCard);
+  if (wasNew) {
+    const rect = button.getBoundingClientRect();
+    spawnSparkles(rect.left + rect.width / 2, rect.top + rect.height / 2, 10);
+  }
+  if (prevCount < loveStory.dreams.length && foundDreams.size === loveStory.dreams.length) {
+    if (starMap) {
+      const rect = starMap.getBoundingClientRect();
+      spawnSparkles(rect.left + rect.width / 2, rect.top + rect.height / 2, 18);
+    }
+    announce("✦ ¡Descubriste toda nuestra constelación!");
+  }
+}
+
+dreamButtons.forEach((button, index) => {
+  const dream = loveStory.dreams.find((item) => item.id === button.dataset.dream);
+  if (!dream) return;
   button.classList.toggle("is-found", foundDreams.has(dream.id));
   button.setAttribute("aria-pressed", String(foundDreams.has(dream.id)));
-  button.addEventListener("click", () => {
-    playSoftChime();
-    const wasNew = !foundDreams.has(dream.id);
-    foundDreams.add(dream.id);
-    dreamButtons.forEach((btn) => btn.classList.toggle("is-active", btn === button));
-    button.classList.add("is-found");
-    button.setAttribute("aria-pressed", "true");
-    saveStringList("love-story:dreams", foundDreams);
-    updateDreamProgress();
-    if (dreamRevealTitle) dreamRevealTitle.textContent = dream.title;
-    if (dreamRevealMessage) dreamRevealMessage.textContent = dream.message;
-    popInlineCard(dreamRevealCard);
-    if (wasNew) {
-      const rect = button.getBoundingClientRect();
-      spawnSparkles(rect.left + rect.width / 2, rect.top + rect.height / 2, 10);
-    }
-  });
-}
+  button.addEventListener("click", () => selectDream(index));
+});
+dreamNextBtn?.addEventListener("click", () => {
+  const total = dreamButtons.length;
+  if (total === 0) return;
+  const nextUndiscovered = dreamButtons.findIndex((b) => !foundDreams.has(b.dataset.dream ?? ""));
+  const nextIdx = nextUndiscovered !== -1 ? nextUndiscovered : (activeDreamIndex + 1) % total;
+  selectDream(nextIdx);
+});
 updateDreamProgress();
 
 /* Carousel pagination dots helper */
@@ -861,6 +912,7 @@ if (startDateText) {
 
 /* Warm celesta / music-box audio synthesis */
 const musicButton = $<HTMLButtonElement>("#toggle-music");
+const musicAutoplayHint = $<HTMLElement>("#music-autoplay-hint");
 const volumeControl = $<HTMLInputElement>("#volume-control");
 const musicStatus = $("#music-status");
 const volumeValue = $("#volume-value");
@@ -871,6 +923,7 @@ let musicFilter: BiquadFilterNode | null = null;
 let musicTimer = 0;
 let noteIndex = 0;
 let musicIsPlaying = false;
+let userPausedMusic = false;
 let volume = readVolume();
 if (volumeControl) volumeControl.value = String(volume);
 if (volumeValue) volumeValue.textContent = `${Math.round(volume * 100)}%`;
@@ -988,10 +1041,12 @@ async function setMusicPlaying(playing: boolean) {
       musicButton.classList.add("is-playing");
       musicButton.setAttribute("aria-pressed", "true");
       musicButton.setAttribute("aria-label", "Pausar Noche de Paz");
+      if (musicAutoplayHint) musicAutoplayHint.hidden = true;
       if (musicStatus) musicStatus.textContent = "Reproduciendo: Noche de Paz";
       saveValue("love-story:music-enabled", "true");
     } else {
       musicIsPlaying = false;
+      userPausedMusic = true;
       window.clearTimeout(musicTimer);
       if (audioTrack) audioTrack.pause();
       if (audioContext?.state === "running") await audioContext.suspend();
@@ -1009,7 +1064,55 @@ async function setMusicPlaying(playing: boolean) {
   }
 }
 
-musicButton?.addEventListener("click", () => void setMusicPlaying(!musicIsPlaying));
+musicButton?.addEventListener("click", () => {
+  if (!musicIsPlaying) userPausedMusic = false;
+  void setMusicPlaying(!musicIsPlaying);
+});
+
+/* Auto-start Noche de Paz on entry (with instant first-gesture unlock for iPhone Safari) */
+let unlockListenersRemoved = false;
+const removeUnlockListeners = () => {
+  if (unlockListenersRemoved) return;
+  unlockListenersRemoved = true;
+  window.removeEventListener("click", onFirstGesture, true);
+  window.removeEventListener("touchend", onFirstGesture, true);
+  window.removeEventListener("keydown", onFirstGesture, true);
+};
+
+function tryAutoStartMusic() {
+  if (!audioTrack || musicIsPlaying || userPausedMusic) return;
+  audioTrack.volume = volume;
+  const playPromise = audioTrack.play();
+  if (!playPromise) return;
+  playPromise
+    .then(() => {
+      musicIsPlaying = true;
+      musicButton?.classList.add("is-playing");
+      musicButton?.setAttribute("aria-pressed", "true");
+      musicButton?.setAttribute("aria-label", "Pausar Noche de Paz");
+      if (musicAutoplayHint) musicAutoplayHint.hidden = true;
+      if (musicStatus) musicStatus.textContent = "Reproduciendo: Noche de Paz";
+      removeUnlockListeners();
+    })
+    .catch(() => {
+      // Browser blocked autoplay until first user gesture (normal on iPhone Safari)
+    });
+}
+
+function onFirstGesture(event: Event) {
+  if (musicIsPlaying || userPausedMusic) {
+    removeUnlockListeners();
+    return;
+  }
+  const target = event.target as Node | null;
+  if (musicButton && target && musicButton.contains(target)) return;
+  tryAutoStartMusic();
+}
+
+window.addEventListener("click", onFirstGesture, { capture: true, passive: true });
+window.addEventListener("touchend", onFirstGesture, { capture: true, passive: true });
+window.addEventListener("keydown", onFirstGesture, { capture: true, passive: true });
+tryAutoStartMusic();
 volumeControl?.addEventListener("input", () => {
   volume = Number(volumeControl.value);
   if (volumeValue) volumeValue.textContent = `${Math.round(volume * 100)}%`;
