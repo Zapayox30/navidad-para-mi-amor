@@ -208,7 +208,7 @@ export const loveStory: LoveStoryConfig = {
     unlocked: false,
   },
   music: {
-    source: asset("/audio/noche-de-paz.mp3"),
+    source: asset("/audio/jingle-bells-swing.mp3"),
     initialVolume: 0.45,
     notes: [
       659.25, 783.99, 987.77, 783.99,

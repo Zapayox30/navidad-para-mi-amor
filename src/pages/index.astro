@@ -173,7 +173,7 @@ const wheelBulbs = Array.from({ length: 12 }, (_, i) => {
             <span class="button-label">Abrir mi regalo</span>
           </button>
           <p class="hero-note">Un pequeño viaje por todo lo que siento por ti.</p>
-          <p class="music-autoplay-hint" id="music-autoplay-hint">♫ Toca en cualquier parte para escuchar Noche de Paz</p>
+          <p class="music-autoplay-hint" id="music-autoplay-hint">♫ Toca en cualquier parte para escuchar Jingle Bells</p>
         </div>
         <a class="scroll-cue" href="#chapter-1">
           <span>Desliza despacio</span>
@@ -760,9 +760,9 @@ const wheelBulbs = Array.from({ length: 12 }, (_, i) => {
     </footer>
 
     <aside class="music-control" aria-label="Reproductor de música">
-      <button class="music-toggle" id="toggle-music" type="button" aria-pressed="false" aria-label="Reproducir Noche de Paz">
+      <button class="music-toggle" id="toggle-music" type="button" aria-pressed="false" aria-label="Reproducir Jingle Bells">
         <span class="music-note" aria-hidden="true">♫</span>
-        <span class="music-pill-label" id="music-pill-label">Noche de Paz</span>
+        <span class="music-pill-label" id="music-pill-label">Jingle Bells</span>
         <span class="music-bars" aria-hidden="true"><i></i><i></i><i></i></span>
       </button>
       <details class="music-volume">
@@ -777,7 +777,7 @@ const wheelBulbs = Array.from({ length: 12 }, (_, i) => {
           <output id="volume-value" for="volume-control">{Math.round(loveStory.music.initialVolume * 100)}%</output>
         </div>
       </details>
-      <span class="music-status" id="music-status" role="status" aria-live="polite">Melodía navideña: Noche de Paz</span>
+      <span class="music-status" id="music-status" role="status" aria-live="polite">Melodía navideña: Jingle Bells</span>
     </aside>
     {loveStory.music.source && <audio id="music-track" src={loveStory.music.source} preload="auto" playsinline loop autoplay></audio>}
 

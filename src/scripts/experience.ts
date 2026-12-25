@@ -1053,9 +1053,9 @@ async function setMusicPlaying(playing: boolean) {
       musicIsPlaying = true;
       musicButton.classList.add("is-playing");
       musicButton.setAttribute("aria-pressed", "true");
-      musicButton.setAttribute("aria-label", "Pausar Noche de Paz");
+      musicButton.setAttribute("aria-label", "Pausar Jingle Bells");
       if (musicAutoplayHint) musicAutoplayHint.hidden = true;
-      if (musicStatus) musicStatus.textContent = "Reproduciendo: Noche de Paz";
+      if (musicStatus) musicStatus.textContent = "Reproduciendo: Jingle Bells";
       saveValue("love-story:music-enabled", "true");
     } else {
       musicIsPlaying = false;
@@ -1065,8 +1065,8 @@ async function setMusicPlaying(playing: boolean) {
       if (audioContext?.state === "running") await audioContext.suspend();
       musicButton.classList.remove("is-playing");
       musicButton.setAttribute("aria-pressed", "false");
-      musicButton.setAttribute("aria-label", "Reproducir Noche de Paz");
-      if (musicStatus) musicStatus.textContent = "Noche de Paz en pausa.";
+      musicButton.setAttribute("aria-label", "Reproducir Jingle Bells");
+      if (musicStatus) musicStatus.textContent = "Jingle Bells en pausa.";
       saveValue("love-story:music-enabled", "false");
     }
   } catch (error) {
@@ -1082,7 +1082,7 @@ musicButton?.addEventListener("click", () => {
   void setMusicPlaying(!musicIsPlaying);
 });
 
-/* Auto-start Noche de Paz on entry (with instant first-gesture unlock for iPhone Safari) */
+/* Auto-start Jingle Bells on entry (with instant first-gesture unlock for iPhone Safari) */
 let unlockListenersRemoved = false;
 const removeUnlockListeners = () => {
   if (unlockListenersRemoved) return;
@@ -1102,9 +1102,9 @@ function tryAutoStartMusic() {
       musicIsPlaying = true;
       musicButton?.classList.add("is-playing");
       musicButton?.setAttribute("aria-pressed", "true");
-      musicButton?.setAttribute("aria-label", "Pausar Noche de Paz");
+      musicButton?.setAttribute("aria-label", "Pausar Jingle Bells");
       if (musicAutoplayHint) musicAutoplayHint.hidden = true;
-      if (musicStatus) musicStatus.textContent = "Reproduciendo: Noche de Paz";
+      if (musicStatus) musicStatus.textContent = "Reproduciendo: Jingle Bells";
       removeUnlockListeners();
     })
     .catch(() => {
